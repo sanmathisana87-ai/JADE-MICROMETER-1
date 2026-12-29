@@ -348,6 +348,11 @@ kbd {
   color: var(--jade);
 }
 
+.objective-group {
+  display: flex;
+  gap: 14px;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.45;
@@ -379,7 +384,7 @@ kbd {
   }
 
   .control-guide {
-    gap: 8px;
+    gap: 5px;
   }
 
   .control-guide span {
@@ -387,6 +392,22 @@ kbd {
   }
 
   .control-guide kbd {
+    min-width: 18px;
+    padding-inline: 3px;
     font-size: 10px;
+  }
+
+  .game-footer {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 9px;
+  }
+
+  .objective-group {
+    gap: 6px;
+  }
+
+  .objective strong {
+    margin-left: 2px;
   }
 }

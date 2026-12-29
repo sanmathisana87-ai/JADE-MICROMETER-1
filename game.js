@@ -10,6 +10,7 @@ const tutorialTip = document.getElementById("tutorialTip");
 const closeInstructions = document.getElementById("closeInstructions");
 const levelCards = document.querySelectorAll(".level-card");
 const crystalCount = document.getElementById("crystalCount");
+const weightStatus = document.getElementById("weightStatus");
 const statusText = document.getElementById("statusText");
 
 const WIDTH = canvas.width;
@@ -56,6 +57,10 @@ const crystals = [
 let activeCrystals = [crystals[0], crystals[2], crystals[4]];
 
 const marbles = [];
+const counterweights = [
+  { x: 145, y: 488, w: 32, h: 20, triggered: false },
+  { x: 925, y: 488, w: 32, h: 20, triggered: false }
+];
 
 const micrometer = {
   x: 560,
@@ -86,6 +91,7 @@ const particles = [];
 let running = false;
 let won = false;
 let lost = false;
+let lossReason = "SIGNAL LOST";
 let frame = 0;
 let selectedLevel = 1;
 
@@ -128,13 +134,18 @@ function resetGame() {
   selectedNodeIndex = 0;
   micrometer.activated = false;
   marbles.length = 0;
+  counterweights.forEach((weight) => {
+    weight.triggered = false;
+  });
   particles.length = 0;
   won = false;
   lost = false;
+  lossReason = "SIGNAL LOST";
   running = true;
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
   crystalCount.textContent = "0 / " + activeCrystals.length;
+  weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
   updateTutorialTip();
 }
 
@@ -178,9 +189,9 @@ function updateTutorialTip() {
   } else if (!micrometer.nodes[1].locked) {
     message = "STEP 2/4 · EAST NODE: Press 2 and turn its screw-thimble to the gold 50% tick. Each node aligns one bridge.";
   } else if (!allCrystalsCollected()) {
-    message = "STEP 3/4 · CROSS SAFELY: Watch each rolling marble, wait for it to pass, then jump over with W/SPACE. Collect all three crystals.";
+    message = "STEP 3/4 · CROSS SAFELY: Wait for each marble to pass, then jump. Avoid both cracked stone counterweights and collect all three crystals.";
   } else {
-    message = "STEP 4/4 · RELAY: All crystals secured. Cross to the east terrace and enter the glowing gate.";
+    message = "STEP 4/4 · CLEAN RUN: Reach the east relay with both counterweights untouched.";
   }
 
   tutorialTip.textContent = message;
@@ -420,14 +431,33 @@ function update() {
     if (marbles.some((marble) => circleHitsRect(marble, player))) {
       lost = true;
       running = false;
-      statusText.textContent = "MARBLE IMPACT";
+      lossReason = "MARBLE IMPACT";
+      statusText.textContent = lossReason;
       burst(player.x + player.w / 2, player.y + player.h / 2, "#9effd1", 24);
+    }
+  }
+
+  if (selectedLevel === 1 && running) {
+    for (const weight of counterweights) {
+      const hitbox = { x: weight.x, y: weight.y - weight.h, w: weight.w, h: weight.h };
+      if (!weight.triggered && rectsOverlap(player, hitbox)) {
+        weight.triggered = true;
+        lost = true;
+        running = false;
+        lossReason = "COUNTERWEIGHT CRACKED";
+        statusText.textContent = lossReason;
+        const triggeredCount = counterweights.filter((item) => item.triggered).length;
+        weightStatus.textContent = triggeredCount + " / " + counterweights.length + " TRIGGERED";
+        burst(weight.x + weight.w / 2, weight.y - weight.h / 2, "#e1b678", 22);
+        break;
+      }
     }
   }
 
   if (selectedLevel > 1 && rectsOverlap(player, enemy)) {
     lost = true;
     running = false;
+    lossReason = "SIGNAL LOST";
     burst(player.x + player.w / 2, player.y + player.h / 2, "#ff6b78", 24);
     statusText.textContent = "SIGNAL LOST";
   }
@@ -435,11 +465,13 @@ function update() {
   if (player.y > HEIGHT + 80) {
     lost = true;
     running = false;
+    lossReason = "SIGNAL LOST";
     statusText.textContent = "SIGNAL LOST";
   }
 
   if (rectsOverlap(player, gate)) {
-    if (micrometer.activated && allCrystalsCollected()) {
+    const cleanRun = selectedLevel !== 1 || counterweights.every((weight) => !weight.triggered);
+    if (micrometer.activated && allCrystalsCollected() && cleanRun) {
       won = true;
       running = false;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
@@ -686,6 +718,36 @@ function drawPlatforms() {
         ctx.fillRect(platform.x + platform.w - 15, platform.y + 7, 7, 2);
       }
     }
+  }
+}
+
+function drawCounterweights() {
+  if (selectedLevel !== 1) return;
+
+  for (const weight of counterweights) {
+    const top = weight.y - weight.h;
+    ctx.save();
+    ctx.shadowColor = weight.triggered ? "#ff6b78" : "rgba(5, 21, 16, 0.6)";
+    ctx.shadowBlur = weight.triggered ? 12 : 4;
+    ctx.fillStyle = weight.triggered ? "#622f2e" : "#586352";
+    ctx.fillRect(weight.x, top + 4, weight.w, weight.h - 4);
+    ctx.fillStyle = weight.triggered ? "#a34d46" : "#9b987b";
+    ctx.beginPath();
+    ctx.moveTo(weight.x, top + 5);
+    ctx.lineTo(weight.x + 5, top);
+    ctx.lineTo(weight.x + weight.w - 5, top);
+    ctx.lineTo(weight.x + weight.w, top + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = weight.triggered ? "#ff6b78" : "#e0bd79";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(weight.x + 15, top + 1);
+    ctx.lineTo(weight.x + 11, top + 7);
+    ctx.lineTo(weight.x + 19, top + 10);
+    ctx.lineTo(weight.x + 14, top + 17);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -986,7 +1048,7 @@ function drawOverlay() {
     ctx.textAlign = "center";
     ctx.fillStyle = won ? "#70ffc1" : "#ff9aa4";
     ctx.font = "700 42px Consolas, monospace";
-    ctx.fillText(won ? "MISSION COMPLETE" : "SIGNAL LOST", WIDTH / 2, HEIGHT / 2 - 12);
+    ctx.fillText(won ? "MISSION COMPLETE" : lossReason, WIDTH / 2, HEIGHT / 2 - 12);
     ctx.fillStyle = "#caffea";
     ctx.font = "14px Consolas, monospace";
     ctx.fillText("PRESS R TO RUN AGAIN", WIDTH / 2, HEIGHT / 2 + 28);
@@ -996,6 +1058,7 @@ function drawOverlay() {
 function draw() {
   drawBackground();
   drawPlatforms();
+  drawCounterweights();
   drawMicrometer();
   drawGate();
   drawCrystals();

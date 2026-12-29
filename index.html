@@ -64,7 +64,8 @@
           <p>Move with <b>A / D</b> or the arrow keys. Jump with <b>W</b>, <b>↑</b>, or <b>Space</b>.</p>
           <p>Level 1 is a short, three-crystal introduction with no guardian. Select a micrometer node with <b>1</b> or <b>2</b>.</p>
           <p>Hold <b>E</b> to turn its screw-thimble clockwise, <b>Q</b> to reverse, or click and drag the dial. Stop at the gold 50% tick to align and lock that narrow bridge.</p>
-          <p>After both bridges lock, watch the rolling marbles. Wait until one passes, then jump with <b>W</b>, <b>↑</b>, or <b>Space</b>. Avoid touching them, collect the crystals, and reach the gate.</p>
+          <p>Level objective: calibrate both bridges and reach the relay without activating either cracked stone counterweight. Avoid the plates, wait for rolling marbles to pass, and jump with <b>W</b>, <b>↑</b>, or <b>Space</b>.</p>
+          <p>Collect all three crystals, then enter the gate. Touching a counterweight or marble ends the run.</p>
           <p>Press <b>R</b> at any time to restart the selected level.</p>
         </div>
       </div>
@@ -77,7 +78,10 @@
         <span><kbd>1</kbd><kbd>2</kbd> NODE <kbd>E</kbd><kbd>Q</kbd> DIAL</span>
         <span><kbd>R</kbd> RESTART</span>
       </div>
-      <div class="objective">CRYSTALS <strong id="crystalCount">0 / 3</strong></div>
+      <div class="objective-group">
+        <div class="objective">CRYSTALS <strong id="crystalCount">0 / 3</strong></div>
+        <div class="objective">WEIGHTS <strong id="weightStatus">0 / 2 SAFE</strong></div>
+      </div>
     </footer>
   </main>
   <script src="game.js"></script>

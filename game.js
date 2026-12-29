@@ -1818,7 +1818,6 @@ function draw() {
   drawParticles();
 }
 
-function loop() {
 function loop(timestamp) {
   if (lastFrameTimestamp === null) lastFrameTimestamp = timestamp;
   const elapsed = Math.min(timestamp - lastFrameTimestamp, MAX_FRAME_DELTA_MS);

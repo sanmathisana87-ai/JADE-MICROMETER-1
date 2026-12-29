@@ -367,6 +367,9 @@ function updateHud() {
   const assembliesForLevel = selectedLevel === 1
     ? [micrometer]
     : [micrometer, secondMicrometer];
+  const allLevelAssembliesCalibrated = assembliesForLevel.every((assembly) =>
+    assembly.nodes.every((node) => node.locked)
+  );
   const nodes = assembliesForLevel.flatMap((assembly) => assembly.nodes);
   const calibratedCount = nodes.filter((node) => node.locked).length;
   const collectedCrystals = activeCrystals.filter((crystal) => crystal.collected).length;
@@ -396,7 +399,7 @@ function updateHud() {
   hudProgress.value = completedGoals;
   hudProgressText.textContent = percent + "%";
 
-  hudObjective.textContent = !allAssembliesCalibrated()
+  hudObjective.textContent = !allLevelAssembliesCalibrated
     ? "Calibrate every micrometer node"
     : !allCrystalsCollected()
       ? "Collect every jade crystal"

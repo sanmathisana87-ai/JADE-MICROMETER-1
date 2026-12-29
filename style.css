@@ -200,6 +200,7 @@ canvas {
   width: 100%;
   height: 100%;
   image-rendering: auto;
+  touch-action: none;
 }
 
 .scanlines {
@@ -230,6 +231,61 @@ canvas {
   font-size: 11px;
   line-height: 1.5;
   pointer-events: none;
+}
+
+.touch-controls {
+  display: none;
+}
+
+.touch-controls button {
+  min-width: 36px;
+  height: 38px;
+  padding: 4px;
+  border: 1px solid rgba(112, 255, 193, 0.72);
+  color: #dffff1;
+  background: rgba(4, 18, 14, 0.84);
+  font: 700 11px Consolas, monospace;
+  touch-action: none;
+  user-select: none;
+}
+
+.touch-jump-button {
+  width: 54px;
+  height: 54px !important;
+  border-radius: 50%;
+  color: #061411 !important;
+  background: rgba(112, 255, 193, 0.9) !important;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 700px) {
+  .touch-controls {
+    position: absolute;
+    z-index: 2;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .touch-cluster {
+    display: flex;
+    gap: 4px;
+    pointer-events: auto;
+  }
+
+  .touch-dial-controls {
+    gap: 3px;
+  }
+
+  .touch-dial-controls button {
+    min-width: 30px;
+    height: 34px;
+    font-size: 10px;
+  }
 }
 
 .end-panel {

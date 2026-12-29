@@ -42,9 +42,15 @@ const SCORE_REWARDS = {
   timePerSecond: 10
 };
 const keys = {};
+const touchKeyButtons = document.querySelectorAll("[data-touch-key]");
+const touchNodeButtons = document.querySelectorAll("[data-node]");
+const FIXED_STEP_MS = 1000 / 60;
+const MAX_FRAME_DELTA_MS = 100;
 let jumpPressed = false;
 let dialDragging = false;
 let previousDialAngle = null;
+let lastFrameTimestamp = null;
+let simulationAccumulator = 0;
 
 const player = {
   x: 470,
@@ -257,6 +263,13 @@ function sweptRectsOverlap(moving, previousX, previousY, target, targetPreviousX
 }
 
 function resetGame() {
+  Object.keys(keys).forEach((key) => {
+    keys[key] = false;
+  });
+  jumpPressed = false;
+  dialDragging = false;
+  previousDialAngle = null;
+  simulationAccumulator = 0;
   platforms = (selectedLevel === 1 ? level1Platforms : level2Platforms)
     .map((platform) => ({ ...platform }));
   bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
@@ -1806,9 +1819,28 @@ function draw() {
 }
 
 function loop() {
-  update();
+function loop(timestamp) {
+  if (lastFrameTimestamp === null) lastFrameTimestamp = timestamp;
+  const elapsed = Math.min(timestamp - lastFrameTimestamp, MAX_FRAME_DELTA_MS);
+  lastFrameTimestamp = timestamp;
+  simulationAccumulator += elapsed;
+
+  while (simulationAccumulator >= FIXED_STEP_MS) {
+    update();
+    simulationAccumulator -= FIXED_STEP_MS;
+  }
+
   draw();
   requestAnimationFrame(loop);
+}
+
+function selectNode(index) {
+  selectedNodeIndex = index;
+  if (running) {
+    const assembly = activeAssemblies[selectedAssemblyIndex];
+    statusText.textContent = "SELECTED " + assembly.label + " / " +
+      assembly.nodes[selectedNodeIndex].label + " NODE";
+  }
 }
 
 window.addEventListener("keydown", (event) => {
@@ -1823,12 +1855,7 @@ window.addEventListener("keydown", (event) => {
     resetGame();
   }
   if (event.code === "Digit1" || event.code === "Digit2") {
-    selectedNodeIndex = Number(event.code.slice(-1)) - 1;
-    if (running) {
-      const assembly = activeAssemblies[selectedAssemblyIndex];
-      statusText.textContent = "SELECTED " + assembly.label + " / " +
-        assembly.nodes[selectedNodeIndex].label + " NODE";
-    }
+    selectNode(Number(event.code.slice(-1)) - 1);
   }
   if (event.code === "Tab" && running && !dialDragging && activeAssemblies.length > 1) {
     event.preventDefault();
@@ -1840,6 +1867,36 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   keys[event.code] = false;
+});
+
+window.addEventListener("blur", () => {
+  Object.keys(keys).forEach((key) => {
+    keys[key] = false;
+  });
+  jumpPressed = false;
+});
+
+touchKeyButtons.forEach((button) => {
+  const key = button.dataset.touchKey;
+  const releaseKey = () => {
+    keys[key] = false;
+  };
+
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    keys[key] = true;
+    if (key === "Space") jumpPressed = true;
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener("pointerup", releaseKey);
+  button.addEventListener("pointercancel", releaseKey);
+  button.addEventListener("lostpointercapture", releaseKey);
+});
+
+touchNodeButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    selectNode(Number(button.dataset.node));
+  });
 });
 
 startButton.addEventListener("click", resetGame);
@@ -1997,4 +2054,4 @@ levelCards.forEach((card) => {
 
 updateMechanismPlatforms();
 draw();
-loop();
+requestAnimationFrame(loop);

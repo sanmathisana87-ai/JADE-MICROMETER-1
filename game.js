@@ -52,7 +52,7 @@ const crystals = [
   { x: 875, y: 365, collected: false, phase: 3.6 },
   { x: 900, y: 260, collected: false, phase: 4.8 }
 ];
-let activeCrystals = crystals;
+let activeCrystals = [crystals[0], crystals[2], crystals[4]];
 
 const marbles = [];
 

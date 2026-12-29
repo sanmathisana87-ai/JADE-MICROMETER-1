@@ -429,24 +429,24 @@ function showEndScreen() {
     endEyebrow.textContent = finalLevel ? "CAMPAIGN COMPLETE" : "LEVEL CLEARED";
     endTitle.textContent = finalLevel ? "VICTORY" : "LEVEL " + selectedLevel + " CLEAR";
     endMessage.textContent = finalLevel
-          ? "All three imperial garden stages are complete."
-          : levelName + " complete. Continue to the next terrace.";
+      ? "All three imperial garden stages are complete."
+      : levelName + " complete. Continue to the next terrace.";
     endBonus.textContent = "COMPLETION BONUS  +" + completionBonus;
     endBonus.hidden = false;
     nextLevelButton.hidden = finalLevel;
     if (!finalLevel) {
-          nextLevelButton.textContent = "LEVEL " + String(selectedLevel + 1).padStart(2, "0") + "  →";
+      nextLevelButton.textContent = "LEVEL " + String(selectedLevel + 1).padStart(2, "0") + "  →";
     }
     restartLevelButton.textContent = finalLevel ? "RESTART CAMPAIGN" : "RESTART LEVEL";
   } else {
     endEyebrow.textContent = "MISSION FAILED";
     endTitle.textContent = "GAME OVER";
     endMessage.textContent = {
-          "TIME EXPIRED": "The countdown reached zero.",
-          "MARBLE IMPACT": "A rolling marble disrupted the calibration.",
-          "COUNTERWEIGHT CRACKED": "A cracked counterweight was activated.",
-          "NODE SHOCKWAVE": "An unstable counterweight struck the micrometer node.",
-          "SIGNAL LOST": "You fell or collided with a guardian."
+      "TIME EXPIRED": "The countdown reached zero.",
+      "MARBLE IMPACT": "A rolling marble disrupted the calibration.",
+      "COUNTERWEIGHT CRACKED": "A cracked counterweight was activated.",
+      "NODE SHOCKWAVE": "An unstable counterweight struck the micrometer node.",
+      "SIGNAL LOST": "You fell or collided with a guardian."
     }[lossReason] || lossReason;
     endBonus.hidden = true;
     nextLevelButton.hidden = true;
@@ -1843,14 +1843,25 @@ window.addEventListener("keyup", (event) => {
 });
 
 startButton.addEventListener("click", resetGame);
-restartLevelButton.addEventListener("click", resetGame);
+restartLevelButton.addEventListener("click", () => {
+  if (won && selectedLevel === 3) {
+    selectedLevel = 1;
+    levelCards.forEach((card) => {
+      card.classList.toggle("active", Number(card.dataset.level) === selectedLevel);
+    });
+  }
+  resetGame();
+});
 nextLevelButton.addEventListener("click", () => {
   if (selectedLevel >= 3) return;
+  const carriedScore = score;
   selectedLevel += 1;
   levelCards.forEach((card) => {
     card.classList.toggle("active", Number(card.dataset.level) === selectedLevel);
   });
   resetGame();
+  score = carriedScore;
+  updateHud();
 });
 
 function getCanvasPoint(event) {

@@ -632,3 +632,45 @@ kbd {
     margin-left: 2px;
   }
 }
+
+@media (max-width: 480px) {
+  .end-panel {
+    padding: 8px;
+  }
+
+  .end-card {
+    padding: 12px;
+  }
+
+  .end-card h2 {
+    margin: 4px 0;
+    font-size: 20px;
+  }
+
+  .end-card #endMessage {
+    margin: 4px 0 8px;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+
+  .end-score {
+    font-size: 13px;
+  }
+
+  .end-bonus {
+    margin-top: 4px;
+    font-size: 9px;
+  }
+
+  .end-actions {
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .end-actions button {
+    min-height: 34px;
+    padding: 6px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+}

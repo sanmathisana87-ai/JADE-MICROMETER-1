@@ -1545,7 +1545,14 @@ levelCards.forEach((card) => {
     activeCrystals = selectedLevel === 1
       ? [crystals[0], crystals[2], crystals[4]]
       : crystals;
+    activeTokens = selectedLevel === 1 ? tokens.slice(0, 3) : tokens;
+    tokens.forEach((token) => {
+      token.x = token.homeX;
+      token.vx = 0;
+      token.collected = false;
+    });
     crystalCount.textContent = "0 / " + activeCrystals.length;
+    tokenCount.textContent = "0 / " + activeTokens.length;
     weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
     statusText.textContent = "LEVEL " + card.dataset.level + " READY";
   });

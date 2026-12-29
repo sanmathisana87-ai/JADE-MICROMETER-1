@@ -33,19 +33,36 @@ const player = {
   facing: 1
 };
 
-const platforms = [
+const level1Platforms = [
   { x: 0, y: 488, w: 190, h: 52 },
-  { x: 130, y: 488, w: 300, h: 12, kind: "bridge", nodeIndex: 0, alignedX: 190, alignedWidth: 240 },
+  { x: 130, y: 488, w: 300, h: 12, kind: "bridge", assemblyIndex: 0, nodeIndex: 0, alignedX: 190, alignedWidth: 240 },
   { x: 430, y: 488, w: 190, h: 52 },
-  { x: 560, y: 488, w: 270, h: 12, kind: "bridge", nodeIndex: 1, alignedX: 620, alignedWidth: 210 },
+  { x: 560, y: 488, w: 270, h: 12, kind: "bridge", assemblyIndex: 0, nodeIndex: 1, alignedX: 620, alignedWidth: 210 },
   { x: 830, y: 488, w: 130, h: 52 },
   { x: 0, y: 400, w: 130, h: 22 },
   { x: 48, y: 300, w: 86, h: 22 },
   { x: 430, y: 340, w: 190, h: 22 },
-  { x: 850, y: 410, w: 110, h: 22, kind: "lift", restX: 850, restY: 410, alignedX: 850, alignedY: 382 },
+  { x: 850, y: 410, w: 110, h: 22, kind: "lift", assemblyIndex: 0, nodeIndex: 1, restX: 850, restY: 410, alignedX: 850, alignedY: 382 },
   { x: 850, y: 315, w: 110, h: 22 }
 ];
-const bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
+const level2Platforms = [
+  { x: 0, y: 488, w: 160, h: 52 },
+  { x: 160, y: 488, w: 120, h: 12, kind: "bridge", assemblyIndex: 0, nodeIndex: 0, alignedX: 160, alignedWidth: 120 },
+  { x: 280, y: 488, w: 120, h: 12, kind: "bridge", assemblyIndex: 0, nodeIndex: 1, alignedX: 280, alignedWidth: 120 },
+  { x: 400, y: 488, w: 260, h: 52 },
+  { x: 660, y: 488, w: 100, h: 12, kind: "bridge", assemblyIndex: 1, nodeIndex: 0, alignedX: 660, alignedWidth: 100 },
+  { x: 760, y: 488, w: 100, h: 12, kind: "bridge", assemblyIndex: 1, nodeIndex: 1, alignedX: 760, alignedWidth: 100 },
+  { x: 860, y: 488, w: 100, h: 52 },
+  { x: 0, y: 400, w: 104, h: 22 },
+  { x: 56, y: 310, w: 82, h: 22 },
+  { x: 400, y: 340, w: 260, h: 22 },
+  { x: 420, y: 420, w: 82, h: 18 },
+  { x: 566, y: 420, w: 78, h: 18 },
+  { x: 860, y: 410, w: 100, h: 22, kind: "lift", assemblyIndex: 1, nodeIndex: 1, restX: 860, restY: 410, alignedX: 860, alignedY: 382 },
+  { x: 860, y: 315, w: 100, h: 22 }
+];
+let platforms = level1Platforms.map((platform) => ({ ...platform }));
+let bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
 
 const crystals = [
   { x: 80, y: 356, collected: false, phase: 0 },
@@ -65,15 +82,29 @@ const counterweights = [
 const micrometer = {
   x: 560,
   y: 340,
+  label: "A",
   requiredRotation: Math.PI * 4,
   alignmentTarget: 0.5,
   alignmentTolerance: 0.015,
   nodes: [
-    { label: "WEST", offsetX: -27, rotation: 0, locked: false },
-    { label: "EAST", offsetX: 27, rotation: 0, locked: false }
+    { label: "WEST", offsetX: -22, rotation: 0, locked: false },
+    { label: "EAST", offsetX: 22, rotation: 0, locked: false }
   ],
-  activated: false
 };
+const secondMicrometer = {
+  x: 595,
+  y: 340,
+  label: "B",
+  requiredRotation: Math.PI * 4,
+  alignmentTarget: 0.5,
+  alignmentTolerance: 0.015,
+  nodes: [
+    { label: "UPPER", offsetX: -22, rotation: 0, locked: false },
+    { label: "LOWER", offsetX: 22, rotation: 0, locked: false }
+  ]
+};
+let activeAssemblies = [micrometer];
+let selectedAssemblyIndex = 0;
 let selectedNodeIndex = 0;
 
 const enemy = {
@@ -111,15 +142,23 @@ function circleHitsRect(circle, rect) {
 }
 
 function resetGame() {
+  platforms = (selectedLevel === 1 ? level1Platforms : level2Platforms)
+    .map((platform) => ({ ...platform }));
+  bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
+  activeAssemblies = selectedLevel === 1
+    ? [micrometer]
+    : [micrometer, secondMicrometer];
+  micrometer.x = selectedLevel === 1 ? 560 : 465;
+  secondMicrometer.x = 595;
   Object.assign(player, {
-    x: 470,
+    x: selectedLevel === 1 ? 470 : 420,
     y: 298,
     vx: 0,
     vy: 0,
     grounded: false,
     facing: 1
   });
-  enemy.x = 850;
+  enemy.x = selectedLevel === 1 ? 850 : 885;
   enemy.vx = selectedLevel === 1 ? 1.1 : selectedLevel === 2 ? 1.55 : 2.05;
   crystals.forEach((crystal) => {
     crystal.collected = false;
@@ -127,12 +166,15 @@ function resetGame() {
   activeCrystals = selectedLevel === 1
     ? [crystals[0], crystals[2], crystals[4]]
     : crystals;
-  micrometer.nodes.forEach((node) => {
-    node.rotation = 0;
-    node.locked = false;
+  activeAssemblies.forEach((assembly) => {
+    assembly.nodes.forEach((node) => {
+      node.rotation = 0;
+      node.locked = false;
+    });
   });
+  updateMechanismPlatforms();
+  selectedAssemblyIndex = 0;
   selectedNodeIndex = 0;
-  micrometer.activated = false;
   marbles.length = 0;
   counterweights.forEach((weight) => {
     weight.triggered = false;
@@ -164,17 +206,21 @@ function burst(x, y, color, amount = 12) {
   }
 }
 
-function isPlayerNearMicrometer() {
+function isPlayerNearMicrometer(assembly = activeAssemblies[selectedAssemblyIndex]) {
   const playerCenterX = player.x + player.w / 2;
   const playerCenterY = player.y + player.h / 2;
   return Math.hypot(
-    playerCenterX - micrometer.x,
-    playerCenterY - (micrometer.y - 40)
+    playerCenterX - assembly.x,
+    playerCenterY - (assembly.y - 40)
   ) < 88;
 }
 
 function allCrystalsCollected() {
   return activeCrystals.every((crystal) => crystal.collected);
+}
+
+function allAssembliesCalibrated() {
+  return activeAssemblies.every((assembly) => assembly.nodes.every((node) => node.locked));
 }
 
 function updateTutorialTip() {
@@ -198,33 +244,36 @@ function updateTutorialTip() {
   tutorialTip.hidden = false;
 }
 
-function applyMicrometerRotation(amount, nodeIndex = selectedNodeIndex) {
-  const node = micrometer.nodes[nodeIndex];
-  if (!running || !isPlayerNearMicrometer() || !node || node.locked || amount === 0) {
+function applyMicrometerRotation(
+  amount,
+  nodeIndex = selectedNodeIndex,
+  assembly = activeAssemblies[selectedAssemblyIndex]
+) {
+  const node = assembly.nodes[nodeIndex];
+  if (!running || !isPlayerNearMicrometer(assembly) || !node || node.locked || amount === 0) {
     return;
   }
 
   node.rotation = Math.max(
     0,
-    Math.min(micrometer.requiredRotation, node.rotation + amount)
+    Math.min(assembly.requiredRotation, node.rotation + amount)
   );
 
-  const progress = node.rotation / micrometer.requiredRotation;
-  if (Math.abs(progress - micrometer.alignmentTarget) <= micrometer.alignmentTolerance) {
-    node.rotation = micrometer.requiredRotation * micrometer.alignmentTarget;
+  const progress = node.rotation / assembly.requiredRotation;
+  if (Math.abs(progress - assembly.alignmentTarget) <= assembly.alignmentTolerance) {
+    node.rotation = assembly.requiredRotation * assembly.alignmentTarget;
     node.locked = true;
     updateMechanismPlatforms();
-    const newlyActivated = !micrometer.activated && micrometer.nodes.every((item) => item.locked);
-    micrometer.activated = micrometer.nodes.every((item) => item.locked);
-    statusText.textContent = node.label + " BRIDGE CALIBRATED";
-    burst(micrometer.x + node.offsetX, micrometer.y - 39, "#70ffc1", 18);
-    if (newlyActivated) {
-      statusText.textContent = "BOTH BRIDGES CALIBRATED";
+    const allCalibrated = allAssembliesCalibrated();
+    statusText.textContent = assembly.label + " / " + node.label + " BRIDGE CALIBRATED";
+    burst(assembly.x + node.offsetX, assembly.y - 39, "#70ffc1", 18);
+    if (allCalibrated) {
+      statusText.textContent = "ALL BRIDGES CALIBRATED";
       spawnBridgeMarbles();
-      burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
+      burst(assembly.x, assembly.y - 40, "#70ffc1", 32);
     }
   } else {
-    const alignment = Math.floor(node.rotation / micrometer.requiredRotation * 100);
+    const alignment = Math.floor(node.rotation / assembly.requiredRotation * 100);
     statusText.textContent = node.label + " NODE " + alignment + "% — TARGET 50%";
   }
 }
@@ -232,17 +281,20 @@ function applyMicrometerRotation(amount, nodeIndex = selectedNodeIndex) {
 function updateMechanismPlatforms() {
   for (const platform of platforms) {
     if (platform.kind === "bridge") {
-      const node = micrometer.nodes[platform.nodeIndex];
-      const progress = node.rotation / micrometer.requiredRotation;
-      const bridgeOffset = (progress - micrometer.alignmentTarget) * 120;
+      const assembly = activeAssemblies[platform.assemblyIndex || 0];
+      const node = assembly.nodes[platform.nodeIndex];
+      const progress = node.rotation / assembly.requiredRotation;
+      const bridgeOffset = (progress - assembly.alignmentTarget) * 60;
       platform.x = platform.alignedX + bridgeOffset;
       platform.w = platform.alignedWidth - bridgeOffset;
       platform.enabled = node.locked;
     } else if (platform.kind === "lift") {
-      const progress = micrometer.nodes[1].rotation / micrometer.requiredRotation;
+      const assembly = activeAssemblies[platform.assemblyIndex || 0];
+      const node = assembly.nodes[platform.nodeIndex];
+      const progress = node.rotation / assembly.requiredRotation;
       const liftProgress = Math.max(
         0,
-        1 - Math.abs(progress - micrometer.alignmentTarget) / micrometer.alignmentTarget
+        1 - Math.abs(progress - assembly.alignmentTarget) / assembly.alignmentTarget
       );
       platform.x = platform.restX + (platform.alignedX - platform.restX) * liftProgress;
       platform.y = platform.restY + (platform.alignedY - platform.restY) * liftProgress;
@@ -410,23 +462,25 @@ function update() {
     }
   }
 
-  const nearMicrometer = isPlayerNearMicrometer();
+  const selectedAssembly = activeAssemblies[selectedAssemblyIndex];
+  const nearMicrometer = isPlayerNearMicrometer(selectedAssembly);
 
-  if (nearMicrometer && !micrometer.activated) {
-    const selectedNode = micrometer.nodes[selectedNodeIndex];
+  if (nearMicrometer && !allAssembliesCalibrated()) {
+    const selectedNode = selectedAssembly.nodes[selectedNodeIndex];
     if (selectedNode.locked) {
-      statusText.textContent = selectedNode.label + " NODE LOCKED — SELECT OTHER NODE";
+      statusText.textContent = selectedNode.label + " NODE LOCKED — SELECT ANOTHER NODE";
     } else if (keys.KeyE) {
       applyMicrometerRotation(0.12);
     } else if (keys.KeyQ) {
       applyMicrometerRotation(-0.12);
     } else {
-      const alignment = Math.floor(selectedNode.rotation / micrometer.requiredRotation * 100);
-      statusText.textContent = selectedNode.label + " NODE " + alignment + "% — TARGET 50%";
+      const alignment = Math.floor(selectedNode.rotation / selectedAssembly.requiredRotation * 100);
+      statusText.textContent = selectedAssembly.label + " / " + selectedNode.label +
+        " " + alignment + "% — TARGET 50%";
     }
   }
 
-  if (micrometer.activated) {
+  if (allAssembliesCalibrated()) {
     updateMarbles();
     if (marbles.some((marble) => circleHitsRect(marble, player))) {
       lost = true;
@@ -471,13 +525,13 @@ function update() {
 
   if (running && rectsOverlap(player, gate)) {
     const cleanRun = selectedLevel !== 1 || counterweights.every((weight) => !weight.triggered);
-    if (micrometer.activated && allCrystalsCollected() && cleanRun) {
+    if (allAssembliesCalibrated() && allCrystalsCollected() && cleanRun) {
       won = true;
       running = false;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
       statusText.textContent = "MISSION COMPLETE";
     } else {
-      statusText.textContent = micrometer.activated ? "FIND ALL JADE CRYSTALS" : "ALIGN THE BRIDGES FIRST";
+      statusText.textContent = allAssembliesCalibrated() ? "FIND ALL JADE CRYSTALS" : "ALIGN THE BRIDGES FIRST";
     }
   }
 

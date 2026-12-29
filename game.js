@@ -44,6 +44,7 @@ const platforms = [
   { x: 850, y: 315, w: 110, h: 22 },
   { x: 465, y: 245, w: 110, h: 22 }
 ];
+const bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
 
 const crystals = [
   { x: 80, y: 356, collected: false, phase: 0 },
@@ -52,6 +53,8 @@ const crystals = [
   { x: 875, y: 365, collected: false, phase: 3.6 },
   { x: 900, y: 260, collected: false, phase: 4.8 }
 ];
+
+const marbles = [];
 
 const micrometer = {
   x: 560,
@@ -88,6 +91,14 @@ function rectsOverlap(a, b) {
     a.y + a.h > b.y;
 }
 
+function circleHitsRect(circle, rect) {
+  const nearestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+  const nearestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+  const dx = circle.x - nearestX;
+  const dy = circle.y - nearestY;
+  return dx * dx + dy * dy < circle.radius * circle.radius;
+}
+
 function resetGame() {
   Object.assign(player, {
     x: 470,
@@ -104,6 +115,7 @@ function resetGame() {
   });
   micrometer.rotation = 0;
   micrometer.activated = false;
+  marbles.length = 0;
   particles.length = 0;
   won = false;
   lost = false;
@@ -157,6 +169,7 @@ function applyMicrometerRotation(amount) {
     micrometer.activated = true;
     statusText.textContent = "BRIDGES CALIBRATED";
     updateMechanismPlatforms();
+    spawnBridgeMarbles();
     burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
   } else {
     const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
@@ -180,6 +193,80 @@ function updateMechanismPlatforms() {
     } else if (platform.kind === "lift") {
       platform.x = platform.restX + (platform.alignedX - platform.restX) * liftProgress;
       platform.y = platform.restY + (platform.alignedY - platform.restY) * liftProgress;
+    }
+  }
+}
+
+function spawnBridgeMarbles() {
+  marbles.length = 0;
+
+  bridgePlatforms.forEach((bridge, bridgeIndex) => {
+    const radius = 13;
+    marbles.push(
+      {
+        bridgeIndex,
+        x: bridge.x + radius + 14,
+        y: bridge.y - radius,
+        radius,
+        vx: 2.2,
+        vy: 0,
+        angle: 0
+      },
+      {
+        bridgeIndex,
+        x: bridge.x + bridge.w - radius - 14,
+        y: bridge.y - radius,
+        radius,
+        vx: -1.8,
+        vy: 0,
+        angle: 0
+      }
+    );
+  });
+}
+
+function updateMarbles() {
+  for (const marble of marbles) {
+    const bridge = bridgePlatforms[marble.bridgeIndex];
+    const minX = bridge.x + marble.radius;
+    const maxX = bridge.x + bridge.w - marble.radius;
+
+    marble.vy = Math.min(marble.vy + 0.42, 8);
+    marble.y += marble.vy;
+    if (marble.y + marble.radius >= bridge.y) {
+      marble.y = bridge.y - marble.radius;
+      marble.vy = marble.vy > 1.5 ? -marble.vy * 0.12 : 0;
+    }
+
+    marble.x += marble.vx;
+    marble.vx *= 0.999;
+    if (marble.x < minX || marble.x > maxX) {
+      marble.x = Math.max(minX, Math.min(maxX, marble.x));
+      marble.vx *= -0.92;
+      marble.vy = -1.2;
+    }
+    marble.angle += marble.vx / marble.radius;
+  }
+
+  for (let i = 0; i < marbles.length; i += 1) {
+    for (let j = i + 1; j < marbles.length; j += 1) {
+      const first = marbles[i];
+      const second = marbles[j];
+      if (first.bridgeIndex !== second.bridgeIndex) continue;
+
+      const distance = Math.abs(second.x - first.x);
+      const minimumDistance = first.radius + second.radius;
+      if (distance >= minimumDistance) continue;
+
+      const direction = second.x >= first.x ? 1 : -1;
+      const overlap = minimumDistance - distance;
+      first.x -= direction * overlap / 2;
+      second.x += direction * overlap / 2;
+      if ((second.vx - first.vx) * direction < 0) {
+        const velocity = first.vx;
+        first.vx = second.vx * 0.88;
+        second.vx = velocity * 0.88;
+      }
     }
   }
 }
@@ -278,6 +365,16 @@ function update() {
       statusText.textContent = "DIAL " + alignment + "% — TARGET 50%";
     } else {
       statusText.textContent = "SET DIAL TO 50% TO ALIGN";
+    }
+  }
+
+  if (micrometer.activated) {
+    updateMarbles();
+    if (marbles.some((marble) => circleHitsRect(marble, player))) {
+      lost = true;
+      running = false;
+      statusText.textContent = "MARBLE IMPACT";
+      burst(player.x + player.w / 2, player.y + player.h / 2, "#9effd1", 24);
     }
   }
 
@@ -672,6 +769,59 @@ function drawMicrometerPrompt() {
   ctx.restore();
 }
 
+function drawMarbles() {
+  for (const marble of marbles) {
+    ctx.save();
+    ctx.translate(marble.x, marble.y);
+
+    ctx.fillStyle = "rgba(2, 12, 9, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, marble.radius + 3, marble.radius * 1.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.rotate(marble.angle);
+    const jadeGlass = ctx.createRadialGradient(
+      -marble.radius * 0.38,
+      -marble.radius * 0.48,
+      1,
+      0,
+      0,
+      marble.radius
+    );
+    jadeGlass.addColorStop(0, "#efffe1");
+    jadeGlass.addColorStop(0.22, "#8fffd0");
+    jadeGlass.addColorStop(0.62, "#2bba82");
+    jadeGlass.addColorStop(1, "#104b39");
+    ctx.fillStyle = jadeGlass;
+    ctx.shadowColor = "#70ffc1";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, marble.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, marble.radius - 1, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(239, 255, 225, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, marble.radius * 0.4, marble.radius * 0.96, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(6, 57, 42, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, marble.radius * 0.76, marble.radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(255, 255, 235, 0.78)";
+    ctx.beginPath();
+    ctx.ellipse(-marble.radius * 0.38, -marble.radius * 0.42, 3, 2, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawCrystals() {
   for (const crystal of crystals) {
     if (crystal.collected) continue;
@@ -805,6 +955,7 @@ function draw() {
   drawCrystals();
   drawEnemy();
   drawPlayer();
+  drawMarbles();
   drawMicrometerPrompt();
   drawParticles();
   drawOverlay();

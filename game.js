@@ -205,36 +205,178 @@ function update() {
 
 function drawBackground() {
   const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  gradient.addColorStop(0, "#081b17");
-  gradient.addColorStop(0.62, "#0b2920");
-  gradient.addColorStop(1, "#06120f");
+  gradient.addColorStop(0, "#0d3228");
+  gradient.addColorStop(0.48, "#1b4d3b");
+  gradient.addColorStop(0.75, "#2d644d");
+  gradient.addColorStop(1, "#112c23");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  ctx.fillStyle = "rgba(112, 255, 193, 0.025)";
-  for (let x = 0; x < WIDTH; x += 48) {
-    ctx.fillRect(x, 0, 1, HEIGHT);
-  }
-  for (let y = 0; y < HEIGHT; y += 48) {
-    ctx.fillRect(0, y, WIDTH, 1);
-  }
+  ctx.fillStyle = "rgba(185, 255, 225, 0.65)";
+  ctx.beginPath();
+  ctx.arc(790, 86, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(13, 50, 40, 0.18)";
+  ctx.beginPath();
+  ctx.arc(780, 78, 30, 0, Math.PI * 2);
+  ctx.fill();
 
-  ctx.fillStyle = "rgba(112, 255, 193, 0.035)";
+  ctx.fillStyle = "#173b31";
   ctx.beginPath();
   ctx.moveTo(0, 410);
-  ctx.lineTo(180, 280);
-  ctx.lineTo(350, 410);
-  ctx.lineTo(520, 230);
-  ctx.lineTo(700, 410);
-  ctx.lineTo(960, 270);
+  ctx.lineTo(0, 330);
+  ctx.lineTo(110, 220);
+  ctx.lineTo(210, 340);
+  ctx.lineTo(330, 188);
+  ctx.lineTo(470, 340);
+  ctx.lineTo(620, 205);
+  ctx.lineTo(760, 340);
+  ctx.lineTo(880, 230);
+  ctx.lineTo(960, 320);
   ctx.lineTo(960, 488);
   ctx.lineTo(0, 488);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "rgba(112, 255, 193, 0.04)";
-  ctx.fillRect(38, 80, 110, 24);
-  ctx.fillRect(820, 78, 95, 18);
+  ctx.fillStyle = "#225744";
+  ctx.beginPath();
+  ctx.moveTo(0, 400);
+  ctx.lineTo(130, 300);
+  ctx.lineTo(260, 405);
+  ctx.lineTo(410, 290);
+  ctx.lineTo(580, 405);
+  ctx.lineTo(750, 275);
+  ctx.lineTo(960, 390);
+  ctx.lineTo(960, 488);
+  ctx.lineTo(0, 488);
+  ctx.closePath();
+  ctx.fill();
+
+  drawImperialPavilion();
+  drawMoonGate();
+  drawGardenTerraces();
+  drawGardenPlants();
+}
+
+function drawImperialPavilion() {
+  ctx.save();
+  ctx.translate(35, 88);
+
+  ctx.fillStyle = "#1b3b32";
+  ctx.fillRect(18, 92, 154, 90);
+  ctx.fillStyle = "#9b9b75";
+  ctx.fillRect(10, 178, 170, 8);
+
+  ctx.fillStyle = "#9eaa91";
+  ctx.fillRect(35, 112, 15, 66);
+  ctx.fillRect(140, 112, 15, 66);
+  ctx.fillRect(72, 112, 12, 66);
+  ctx.fillRect(106, 112, 12, 66);
+
+  ctx.fillStyle = "#0b211b";
+  ctx.beginPath();
+  ctx.moveTo(0, 94);
+  ctx.lineTo(95, 36);
+  ctx.lineTo(190, 94);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#17372d";
+  ctx.beginPath();
+  ctx.moveTo(18, 90);
+  ctx.quadraticCurveTo(95, 18, 172, 90);
+  ctx.quadraticCurveTo(95, 64, 18, 90);
+  ctx.fill();
+
+  ctx.fillStyle = "#b18b55";
+  ctx.fillRect(86, 42, 18, 8);
+  ctx.fillRect(91, 50, 8, 18);
+  ctx.restore();
+}
+
+function drawMoonGate() {
+  ctx.save();
+  ctx.translate(595, 250);
+  ctx.fillStyle = "#6f7764";
+  ctx.fillRect(0, 32, 150, 12);
+  ctx.fillRect(0, 44, 150, 15);
+  ctx.fillRect(18, 59, 12, 94);
+  ctx.fillRect(120, 59, 12, 94);
+
+  ctx.fillStyle = "#1a3a30";
+  ctx.beginPath();
+  ctx.moveTo(0, 32);
+  ctx.quadraticCurveTo(75, -18, 150, 32);
+  ctx.lineTo(150, 42);
+  ctx.quadraticCurveTo(75, 2, 0, 42);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(185, 255, 225, 0.45)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(75, 151, 48, Math.PI, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGardenTerraces() {
+  ctx.fillStyle = "#5f715e";
+  ctx.fillRect(0, 445, 960, 43);
+  ctx.fillStyle = "#87927b";
+  ctx.fillRect(0, 438, 960, 8);
+
+  ctx.fillStyle = "#2d4b40";
+  ctx.fillRect(0, 465, 960, 23);
+  ctx.fillStyle = "rgba(185, 255, 225, 0.12)";
+  for (let x = 10; x < 960; x += 54) {
+    ctx.fillRect(x, 468, 32, 2);
+  }
+
+  ctx.fillStyle = "rgba(112, 255, 193, 0.12)";
+  ctx.fillRect(0, 488, 960, 52);
+  ctx.fillStyle = "rgba(5, 21, 16, 0.5)";
+  ctx.fillRect(370, 488, 220, 52);
+  ctx.fillStyle = "rgba(185, 255, 225, 0.16)";
+  ctx.fillRect(420, 495, 120, 3);
+  ctx.fillRect(420, 518, 120, 3);
+}
+
+function drawGardenPlants() {
+  const plants = [
+    [215, 438, 1],
+    [242, 438, 0.8],
+    [520, 438, 1.15],
+    [548, 438, 0.75],
+    [900, 438, 1],
+    [930, 438, 0.82]
+  ];
+
+  for (const [x, y, scale] of plants) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#2f6a50";
+    for (let i = -3; i <= 3; i += 1) {
+      ctx.beginPath();
+      ctx.ellipse(i * 7, -18 - Math.abs(i) * 2, 8, 21, i * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#8fc7a5";
+    ctx.fillRect(-2, -25, 4, 26);
+    ctx.restore();
+  }
+
+  ctx.fillStyle = "#101d19";
+  ctx.fillRect(8, 380, 7, 58);
+  ctx.fillRect(24, 380, 7, 58);
+  ctx.fillStyle = "#70907d";
+  ctx.beginPath();
+  ctx.moveTo(12, 380);
+  ctx.lineTo(6, 367);
+  ctx.lineTo(30, 367);
+  ctx.lineTo(24, 380);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawPlatforms() {

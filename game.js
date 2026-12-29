@@ -24,6 +24,15 @@ const hudProgressText = document.getElementById("hudProgressText");
 
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
+const LEVEL_TIME_LIMITS = [0, 180, 240, 210];
+const SCORE_REWARDS = {
+  crystal: 100,
+  token: 150,
+  bridge: 250,
+  objective: 300,
+  mission: 500,
+  timePerSecond: 10
+};
 const keys = {};
 let jumpPressed = false;
 let dialDragging = false;
@@ -152,6 +161,7 @@ let lossReason = "SIGNAL LOST";
 let frame = 0;
 let runFrames = 0;
 let score = 0;
+let completionBonus = 0;
 let selectedLevel = 1;
 const windState = {
   active: false,
@@ -301,6 +311,7 @@ function resetGame() {
   frame = 0;
   runFrames = 0;
   score = 0;
+  completionBonus = 0;
   windState.active = false;
   windState.warning = false;
   windState.direction = 1;
@@ -363,9 +374,10 @@ function updateHud() {
   const totalGoals = nodes.length + activeCrystals.length + activeTokens.length + 1;
   const completedGoals = calibratedCount + collectedCrystals + collectedTokens + (won ? 1 : 0);
   const percent = Math.floor(completedGoals / totalGoals * 100);
-  const elapsedSeconds = Math.floor(runFrames / 60);
-  const minutes = Math.floor(elapsedSeconds / 60);
-  const seconds = elapsedSeconds % 60;
+  const timeLimit = LEVEL_TIME_LIMITS[selectedLevel] || LEVEL_TIME_LIMITS[3];
+  const remainingSeconds = Math.ceil(Math.max(0, timeLimit - runFrames / 60));
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds % 60;
   const levelNames = ["Garden Primer", "Dual Assembly", "Imperial"];
 
   hudLevel.textContent = String(selectedLevel).padStart(2, "0") + " · " +
@@ -373,6 +385,8 @@ function updateHud() {
   hudScore.textContent = String(score).padStart(6, "0");
   hudTimer.textContent = String(minutes).padStart(2, "0") + ":" +
     String(seconds).padStart(2, "0");
+  hudTimer.classList.toggle("timer-warning", remainingSeconds <= 30 && remainingSeconds > 10 && running);
+  hudTimer.classList.toggle("timer-critical", remainingSeconds <= 10 && running);
   hudTokens.textContent = collectedTokens + " / " + activeTokens.length;
   hudCalibration.textContent = assembliesForLevel.map((assembly) => {
     const locked = assembly.nodes.filter((node) => node.locked).length;
@@ -556,7 +570,7 @@ function applyMicrometerRotation(
   if (Math.abs(progress - assembly.alignmentTarget) <= assembly.alignmentTolerance) {
     node.rotation = assembly.requiredRotation * assembly.alignmentTarget;
     node.locked = true;
-    score += 250;
+    score += SCORE_REWARDS.bridge;
     updateMechanismPlatforms();
     const allCalibrated = allAssembliesCalibrated();
     statusText.textContent = assembly.label + " / " + node.label + " BRIDGE CALIBRATED";
@@ -694,6 +708,16 @@ function update() {
 
   frame += 1;
   runFrames += 1;
+  const timeLimit = LEVEL_TIME_LIMITS[selectedLevel] || LEVEL_TIME_LIMITS[3];
+  if (runFrames >= timeLimit * 60) {
+    runFrames = timeLimit * 60;
+    lost = true;
+    running = false;
+    lossReason = "TIME EXPIRED";
+    statusText.textContent = lossReason;
+    updateHud();
+    return;
+  }
   const previousPlayerX = player.x;
   const previousPlayerY = player.y;
   updateWind();
@@ -783,7 +807,7 @@ function update() {
       const bob = Math.sin(frame * 0.06 + crystal.phase) * 5;
       if (circleHitsRect({ x: crystal.x, y: crystal.y + bob, radius: 12 }, player)) {
         crystal.collected = true;
-        score += 100;
+        score += SCORE_REWARDS.crystal;
         burst(crystal.x, crystal.y + bob, "#70ffc1", 16);
         const collected = activeCrystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + activeCrystals.length;
@@ -798,7 +822,7 @@ function update() {
     if (circleHitsRect({ x: token.x, y: token.y + bob, radius: 10 }, player)) {
       token.collected = true;
       token.vx = 0;
-      score += 150;
+      score += SCORE_REWARDS.token;
       burst(token.x, token.y + bob, "#f3d990", 12);
       const collectedTokens = activeTokens.filter((item) => item.collected).length;
       tokenCount.textContent = collectedTokens + " / " + activeTokens.length;
@@ -904,9 +928,12 @@ function update() {
     if (allAssembliesCalibrated() && allCrystalsCollected() && allTokensCollected() && cleanRun) {
       won = true;
       running = false;
-      score += 500;
+      const remainingSeconds = Math.floor(Math.max(0, timeLimit * 60 - runFrames) / 60);
+      completionBonus = SCORE_REWARDS.mission + SCORE_REWARDS.objective +
+        remainingSeconds * SCORE_REWARDS.timePerSecond;
+      score += completionBonus;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
-      statusText.textContent = "MISSION COMPLETE";
+      statusText.textContent = "MISSION COMPLETE · +" + completionBonus;
     } else {
       statusText.textContent = !allAssembliesCalibrated()
         ? "ALIGN THE BRIDGES FIRST"
@@ -1720,7 +1747,9 @@ function drawOverlay() {
     ctx.fillText(won ? "MISSION COMPLETE" : lossReason, WIDTH / 2, HEIGHT / 2 - 12);
     ctx.fillStyle = "#caffea";
     ctx.font = "14px Consolas, monospace";
-    ctx.fillText("PRESS R TO RUN AGAIN", WIDTH / 2, HEIGHT / 2 + 28);
+    ctx.fillText("SCORE " + String(score).padStart(6, "0") +
+      (won ? "  ·  +" + completionBonus + " BONUS" : ""), WIDTH / 2, HEIGHT / 2 + 18);
+    ctx.fillText("PRESS R TO RUN AGAIN", WIDTH / 2, HEIGHT / 2 + 44);
   }
 }
 
@@ -1898,6 +1927,7 @@ levelCards.forEach((card) => {
     });
     score = 0;
     runFrames = 0;
+    completionBonus = 0;
     won = false;
     crystalCount.textContent = "0 / " + activeCrystals.length;
     tokenCount.textContent = "0 / " + activeTokens.length;

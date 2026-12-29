@@ -126,6 +126,15 @@ h1 {
   color: var(--jade);
 }
 
+#hudTimer.timer-warning {
+  color: #ffd580;
+}
+
+#hudTimer.timer-critical {
+  color: #ff8995;
+  text-shadow: 0 0 10px rgba(255, 102, 122, 0.6);
+}
+
 .hud-objective {
   display: flex;
   flex-direction: column;

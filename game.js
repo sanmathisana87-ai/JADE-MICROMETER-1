@@ -679,12 +679,10 @@ function drawMicrometer() {
   ctx.fillRect(-59, -7, 118, 7);
 
   ctx.fillStyle = "#173f31";
-  ctx.beginPath();
-  ctx.roundRect(-62, -78, 124, 65, 5);
-  ctx.fill();
+  ctx.fillRect(-62, -78, 124, 65);
   ctx.strokeStyle = "#a0c6a0";
   ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.strokeRect(-62, -78, 124, 65);
 
   micrometer.nodes.forEach((node, index) => {
     const centerX = node.offsetX;
@@ -847,7 +845,7 @@ function drawMarbles() {
 }
 
 function drawCrystals() {
-  for (const crystal of crystals) {
+  for (const crystal of activeCrystals) {
     if (crystal.collected) continue;
     const bob = Math.sin(frame * 0.06 + crystal.phase) * 5;
     ctx.save();
@@ -977,7 +975,7 @@ function draw() {
   drawMicrometer();
   drawGate();
   drawCrystals();
-  drawEnemy();
+  if (selectedLevel > 1) drawEnemy();
   drawPlayer();
   drawMarbles();
   drawMicrometerPrompt();

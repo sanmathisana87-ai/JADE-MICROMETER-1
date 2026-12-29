@@ -47,10 +47,18 @@ const platforms = [
 const crystals = [
   { x: 92, y: 326, collected: false, phase: 0 },
   { x: 312, y: 374, collected: false, phase: 1.2 },
-  { x: 520, y: 294, collected: false, phase: 2.4 },
+  { x: 485, y: 294, collected: false, phase: 2.4 },
   { x: 756, y: 364, collected: false, phase: 3.6 },
   { x: 875, y: 244, collected: false, phase: 4.8 }
 ];
+
+const micrometer = {
+  x: 560,
+  y: 340,
+  rotation: 0,
+  requiredRotation: Math.PI * 6,
+  activated: false
+};
 
 const enemy = {
   x: 700,
@@ -91,6 +99,8 @@ function resetGame() {
   crystals.forEach((crystal) => {
     crystal.collected = false;
   });
+  micrometer.rotation = 0;
+  micrometer.activated = false;
   particles.length = 0;
   won = false;
   lost = false;
@@ -189,8 +199,36 @@ function update() {
         burst(crystal.x, crystal.y, "#70ffc1", 16);
         const collected = crystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + crystals.length;
-        statusText.textContent = collected === crystals.length ? "RELAY UNLOCKED" : "CRYSTAL ACQUIRED";
+        statusText.textContent = collected === crystals.length ? "MICROMETER READY" : "CRYSTAL ACQUIRED";
       }
+    }
+  }
+
+  const allCollected = crystals.every((crystal) => crystal.collected);
+  const playerCenterX = player.x + player.w / 2;
+  const playerCenterY = player.y + player.h / 2;
+  const nearMicrometer = Math.hypot(
+    playerCenterX - micrometer.x,
+    playerCenterY - (micrometer.y - 40)
+  ) < 88;
+
+  if (nearMicrometer && !micrometer.activated) {
+    if (!allCollected) {
+      statusText.textContent = "MICROMETER LOCKED";
+    } else if (keys.KeyE) {
+      micrometer.rotation = Math.min(
+        micrometer.requiredRotation,
+        micrometer.rotation + 0.12
+      );
+      statusText.textContent = "TURNING JADE SCREW";
+
+      if (micrometer.rotation >= micrometer.requiredRotation) {
+        micrometer.activated = true;
+        statusText.textContent = "RELAY ALIGNED";
+        burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
+      }
+    } else {
+      statusText.textContent = "HOLD E TO TURN";
     }
   }
 
@@ -208,14 +246,13 @@ function update() {
   }
 
   if (rectsOverlap(player, gate)) {
-    const allCollected = crystals.every((crystal) => crystal.collected);
-    if (allCollected) {
+    if (micrometer.activated) {
       won = true;
       running = false;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
       statusText.textContent = "MISSION COMPLETE";
     } else {
-      statusText.textContent = "RELAY LOCKED";
+      statusText.textContent = "ALIGN THE MICROMETER";
     }
   }
 
@@ -442,6 +479,140 @@ function drawPlatforms() {
   }
 }
 
+function drawMicrometer() {
+  const x = micrometer.x;
+  const y = micrometer.y;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = micrometer.activated ? "#70ffc1" : "rgba(5, 21, 16, 0.55)";
+  ctx.shadowBlur = micrometer.activated ? 18 : 7;
+
+  ctx.fillStyle = "#263c31";
+  ctx.fillRect(-50, -10, 100, 11);
+  ctx.fillStyle = "#c3a66d";
+  ctx.fillRect(-50, -10, 100, 3);
+  ctx.fillStyle = "#355c48";
+  ctx.fillRect(-43, -7, 86, 7);
+
+  ctx.fillStyle = "#174532";
+  ctx.beginPath();
+  ctx.moveTo(-40, -76);
+  ctx.lineTo(10, -76);
+  ctx.lineTo(10, -63);
+  ctx.lineTo(-26, -63);
+  ctx.lineTo(-26, -24);
+  ctx.lineTo(10, -24);
+  ctx.lineTo(10, -11);
+  ctx.lineTo(-40, -11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#a0c6a0";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#c5a969";
+  ctx.fillRect(-34, -71, 36, 3);
+  ctx.fillRect(-34, -16, 36, 3);
+  for (let tick = 0; tick < 6; tick += 1) {
+    ctx.fillRect(-30 + tick * 6, -68, 1, 4);
+  }
+
+  ctx.fillStyle = "#bdc5a2";
+  ctx.fillRect(-7, -47, 12, 15);
+  ctx.fillStyle = "#536c58";
+  ctx.fillRect(-5, -45, 9, 11);
+
+  ctx.fillStyle = "#879986";
+  ctx.fillRect(3, -44, 39, 9);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(3, -44, 39, 9);
+  ctx.clip();
+  ctx.strokeStyle = "#d7c58d";
+  ctx.lineWidth = 2;
+  const threadOffset = (micrometer.rotation * 8) % 8;
+  for (let threadX = -5 + threadOffset; threadX < 48; threadX += 8) {
+    ctx.beginPath();
+    ctx.moveTo(threadX, -45);
+    ctx.lineTo(threadX + 7, -34);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = "#b69b5e";
+  ctx.beginPath();
+  ctx.arc(43, -39.5, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#f0d99c";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(43, -39.5);
+  ctx.rotate(micrometer.rotation);
+  ctx.strokeStyle = "#3f634d";
+  ctx.lineWidth = 3;
+  for (let spoke = 0; spoke < 8; spoke += 1) {
+    const angle = spoke * Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * 4, Math.sin(angle) * 4);
+    ctx.lineTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#e5d49e";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#e7dba9";
+  ctx.font = "bold 7px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("JADE", -15, -2);
+  ctx.restore();
+}
+
+function drawMicrometerPrompt() {
+  if (!running) return;
+  const playerCenterX = player.x + player.w / 2;
+  const playerCenterY = player.y + player.h / 2;
+  const nearMicrometer = Math.hypot(
+    playerCenterX - micrometer.x,
+    playerCenterY - (micrometer.y - 40)
+  ) < 88;
+  if (!nearMicrometer) return;
+
+  const allCollected = crystals.every((crystal) => crystal.collected);
+  const prompt = micrometer.activated
+    ? "RELAY ALIGNED"
+    : !allCollected
+      ? "COLLECT ALL CRYSTALS"
+      : keys.KeyE
+        ? "TURNING SCREW"
+        : "HOLD E TO TURN";
+  const progress = micrometer.rotation / micrometer.requiredRotation;
+
+  ctx.save();
+  ctx.font = "bold 11px Consolas, monospace";
+  ctx.textAlign = "center";
+  const promptWidth = ctx.measureText(prompt).width + 24;
+  const promptX = micrometer.x - promptWidth / 2;
+  const promptY = micrometer.y - 103;
+  ctx.fillStyle = "rgba(5, 21, 16, 0.88)";
+  ctx.fillRect(promptX, promptY, promptWidth, 25);
+  ctx.strokeStyle = "rgba(112, 255, 193, 0.75)";
+  ctx.strokeRect(promptX, promptY, promptWidth, 25);
+  ctx.fillStyle = "#b9ffe1";
+  ctx.fillText(prompt, micrometer.x, promptY + 16);
+  if (allCollected && !micrometer.activated) {
+    ctx.fillStyle = "rgba(185, 255, 225, 0.22)";
+    ctx.fillRect(promptX, promptY + 27, promptWidth, 3);
+    ctx.fillStyle = "#70ffc1";
+    ctx.fillRect(promptX, promptY + 27, promptWidth * progress, 3);
+  }
+  ctx.restore();
+}
+
 function drawCrystals() {
   for (const crystal of crystals) {
     if (crystal.collected) continue;
@@ -464,7 +635,7 @@ function drawCrystals() {
 }
 
 function drawGate() {
-  const unlocked = crystals.every((crystal) => crystal.collected);
+  const unlocked = micrometer.activated;
   ctx.save();
   ctx.translate(gate.x, gate.y);
   ctx.strokeStyle = unlocked ? "#70ffc1" : "#425e54";
@@ -570,10 +741,12 @@ function drawOverlay() {
 function draw() {
   drawBackground();
   drawPlatforms();
+  drawMicrometer();
   drawGate();
   drawCrystals();
   drawEnemy();
   drawPlayer();
+  drawMicrometerPrompt();
   drawParticles();
   drawOverlay();
 }

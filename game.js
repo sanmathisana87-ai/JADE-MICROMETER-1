@@ -65,11 +65,11 @@ let platforms = level1Platforms.map((platform) => ({ ...platform }));
 let bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
 
 const crystals = [
-  { x: 80, y: 356, collected: false, phase: 0 },
-  { x: 112, y: 356, collected: false, phase: 1.2 },
-  { x: 485, y: 294, collected: false, phase: 2.4 },
-  { x: 875, y: 365, collected: false, phase: 3.6 },
-  { x: 900, y: 260, collected: false, phase: 4.8 }
+  { x: 80, homeX: 80, y: 356, windLeft: 8, windRight: 150, vx: 0, atEdge: false, collected: false, phase: 0 },
+  { x: 112, homeX: 112, y: 356, windLeft: 8, windRight: 150, vx: 0, atEdge: false, collected: false, phase: 1.2 },
+  { x: 485, homeX: 485, y: 294, windLeft: 430, windRight: 620, vx: 0, atEdge: false, collected: false, phase: 2.4 },
+  { x: 875, homeX: 875, y: 365, windLeft: 868, windRight: 952, vx: 0, atEdge: false, collected: false, phase: 3.6 },
+  { x: 900, homeX: 900, y: 260, windLeft: 868, windRight: 952, vx: 0, atEdge: false, collected: false, phase: 4.8 }
 ];
 let activeCrystals = [crystals[0], crystals[2], crystals[4]];
 
@@ -125,6 +125,12 @@ let lost = false;
 let lossReason = "SIGNAL LOST";
 let frame = 0;
 let selectedLevel = 1;
+const windState = {
+  active: false,
+  warning: false,
+  direction: 1,
+  progress: 0
+};
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w &&
@@ -162,6 +168,9 @@ function resetGame() {
   enemy.vx = selectedLevel === 1 ? 1.1 : selectedLevel === 2 ? 1.55 : 2.05;
   crystals.forEach((crystal) => {
     crystal.collected = false;
+    crystal.x = crystal.homeX;
+    crystal.vx = 0;
+    crystal.atEdge = false;
   });
   activeCrystals = selectedLevel === 1
     ? [crystals[0], crystals[2], crystals[4]]
@@ -183,6 +192,11 @@ function resetGame() {
   won = false;
   lost = false;
   lossReason = "SIGNAL LOST";
+  frame = 0;
+  windState.active = false;
+  windState.warning = false;
+  windState.direction = 1;
+  windState.progress = 0;
   running = true;
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
@@ -223,6 +237,38 @@ function allAssembliesCalibrated() {
   return activeAssemblies.every((assembly) => assembly.nodes.every((node) => node.locked));
 }
 
+function updateWind() {
+  const period = selectedLevel === 1 ? 720 : selectedLevel === 2 ? 520 : 400;
+  const gustDuration = 120;
+  const warningDuration = 90;
+  const cycle = frame % period;
+  const gustStart = period - gustDuration;
+  const gustNumber = Math.floor(frame / period);
+
+  windState.direction = gustNumber % 2 === 0 ? 1 : -1;
+  windState.warning = cycle >= gustStart - warningDuration && cycle < gustStart;
+  windState.active = cycle >= gustStart;
+  windState.progress = windState.active ? (cycle - gustStart) / gustDuration : 0;
+
+  for (const crystal of activeCrystals) {
+    if (crystal.collected) continue;
+    if (windState.active) {
+      crystal.vx = Math.max(-1.7, Math.min(1.7, crystal.vx + windState.direction * 0.055));
+    } else {
+      crystal.vx *= 0.94;
+    }
+
+    crystal.x += crystal.vx;
+    const leftLimit = crystal.windLeft + 8;
+    const rightLimit = crystal.windRight - 8;
+    if (crystal.x <= leftLimit || crystal.x >= rightLimit) {
+      crystal.x = Math.max(leftLimit, Math.min(rightLimit, crystal.x));
+      crystal.vx = 0;
+    }
+    crystal.atEdge = crystal.x <= leftLimit + 2 || crystal.x >= rightLimit - 2;
+  }
+}
+
 function updateTutorialTip() {
   if (!running || selectedLevel !== 1) {
     tutorialTip.hidden = true;
@@ -235,7 +281,12 @@ function updateTutorialTip() {
   } else if (!micrometer.nodes[1].locked) {
     message = "STEP 2/4 · EAST NODE: Press 2 and turn its screw-thimble to the gold 50% tick. Each node aligns one bridge.";
   } else if (!allCrystalsCollected()) {
-    message = "STEP 3/4 · CROSS SAFELY: Wait for each marble to pass, then jump. Avoid both cracked stone counterweights and collect all three crystals.";
+    const gustMessage = windState.active
+      ? "GUST " + (windState.direction > 0 ? "RIGHT" : "LEFT") + " — crystals are drifting toward the ledges."
+      : windState.warning
+        ? "WIND BUILDING — secure nearby crystals before the gust."
+        : "Watch the wind indicator; gusts push crystals toward the ledges.";
+    message = "STEP 3/4 · " + gustMessage + " Wait for marbles, jump, and avoid both cracked counterweights.";
   } else {
     message = "STEP 4/4 · CLEAN RUN: Reach the east relay with both counterweights untouched.";
   }
@@ -383,6 +434,7 @@ function update() {
   if (!running) return;
 
   frame += 1;
+  updateWind();
   updateMechanismPlatforms();
   const moveLeft = keys.ArrowLeft || keys.KeyA;
   const moveRight = keys.ArrowRight || keys.KeyD;
@@ -672,7 +724,10 @@ function drawGardenTerraces() {
 
   ctx.strokeStyle = "rgba(185, 255, 225, 0.25)";
   ctx.lineWidth = 2;
-  for (const [left, right] of [[190, 430], [620, 830]]) {
+  const gaps = selectedLevel === 1
+    ? [[190, 430], [620, 830]]
+    : [[160, 400], [660, 860]];
+  for (const [left, right] of gaps) {
     for (let y = 500; y < HEIGHT; y += 15) {
       const ripple = Math.sin(frame * 0.035 + y * 0.07) * 5;
       ctx.beginPath();
@@ -683,8 +738,9 @@ function drawGardenTerraces() {
   }
 
   ctx.fillStyle = "rgba(5, 21, 16, 0.28)";
-  ctx.fillRect(189, 489, 242, 7);
-  ctx.fillRect(619, 489, 212, 7);
+  for (const [left, right] of gaps) {
+    ctx.fillRect(left - 1, 489, right - left + 2, 7);
+  }
 }
 
 function drawGardenPlants() {
@@ -804,6 +860,66 @@ function drawCounterweights() {
     ctx.stroke();
     ctx.restore();
   }
+}
+
+function drawWindIndicators() {
+  const showStreaks = windState.active || windState.warning;
+  if (showStreaks) {
+    ctx.save();
+    ctx.strokeStyle = windState.active
+      ? "rgba(191, 255, 228, 0.42)"
+      : "rgba(234, 214, 157, 0.22)";
+    ctx.lineWidth = windState.active ? 2 : 1;
+    for (let i = 0; i < 14; i += 1) {
+      const span = WIDTH + 60;
+      const movingX = ((frame * windState.direction * (windState.active ? 3 : 1) + i * 83) % span + span) % span;
+      const x = windState.direction > 0 ? movingX - 30 : WIDTH - movingX + 30;
+      const y = 54 + (i * 37) % 390;
+      const length = 12 + (i % 4) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + windState.direction * length, y - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const panelX = WIDTH - 204;
+  const panelY = 12;
+  ctx.save();
+  ctx.fillStyle = "rgba(4, 18, 14, 0.86)";
+  ctx.fillRect(panelX, panelY, 190, 34);
+  ctx.strokeStyle = windState.active
+    ? "#e7c477"
+    : windState.warning
+      ? "rgba(231, 196, 119, 0.8)"
+      : "rgba(112, 255, 193, 0.48)";
+  ctx.strokeRect(panelX, panelY, 190, 34);
+  ctx.fillStyle = windState.active ? "#f1d38e" : windState.warning ? "#e7c477" : "#b9ffe1";
+  ctx.font = "bold 10px Consolas, monospace";
+  ctx.textAlign = "left";
+  const windLabel = windState.active
+    ? "GUSTING"
+    : windState.warning
+      ? "WIND BUILDING"
+      : "WIND CALM";
+  ctx.fillText(windLabel, panelX + 9, panelY + 14);
+  ctx.textAlign = "right";
+  ctx.fillText(
+    windState.direction > 0 ? ">> EAST" : "WEST <<",
+    panelX + 180,
+    panelY + 14
+  );
+  ctx.fillStyle = "rgba(185, 255, 225, 0.2)";
+  ctx.fillRect(panelX + 9, panelY + 23, 172, 4);
+  if (windState.active) {
+    ctx.fillStyle = "#e7c477";
+    ctx.fillRect(panelX + 9, panelY + 23, 172 * (1 - windState.progress), 4);
+  } else if (windState.warning) {
+    ctx.fillStyle = "#e7c477";
+    ctx.fillRect(panelX + 9, panelY + 23, 172, 4);
+  }
+  ctx.restore();
 }
 
 function drawMicrometer() {
@@ -1012,6 +1128,14 @@ function drawCrystals() {
     const bob = Math.sin(frame * 0.06 + crystal.phase) * 5;
     ctx.save();
     ctx.translate(crystal.x, crystal.y + bob);
+    if (crystal.atEdge) {
+      const pulse = 18 + Math.sin(frame * 0.12 + crystal.phase) * 2;
+      ctx.strokeStyle = "rgba(231, 196, 119, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.rotate(frame * 0.018 + crystal.phase);
     ctx.shadowColor = "#70ffc1";
     ctx.shadowBlur = 16;
@@ -1135,6 +1259,7 @@ function draw() {
   drawBackground();
   drawPlatforms();
   drawCounterweights();
+  drawWindIndicators();
   drawMicrometer();
   drawGate();
   drawCrystals();

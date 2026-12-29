@@ -10,6 +10,7 @@ const tutorialTip = document.getElementById("tutorialTip");
 const closeInstructions = document.getElementById("closeInstructions");
 const levelCards = document.querySelectorAll(".level-card");
 const crystalCount = document.getElementById("crystalCount");
+const tokenCount = document.getElementById("tokenCount");
 const weightStatus = document.getElementById("weightStatus");
 const statusText = document.getElementById("statusText");
 
@@ -72,6 +73,17 @@ const crystals = [
   { x: 900, homeX: 900, y: 260, windLeft: 868, windRight: 952, vx: 0, atEdge: false, collected: false, phase: 4.8 }
 ];
 let activeCrystals = [crystals[0], crystals[2], crystals[4]];
+
+const tokens = [
+  { x: 55, homeX: 55, y: 380, left: 18, right: 110, vx: 0, collected: false, phase: 0 },
+  { x: 520, homeX: 520, y: 320, left: 448, right: 602, vx: 0, collected: false, phase: 1.7 },
+  { x: 890, homeX: 890, y: 390, left: 870, right: 944, vx: 0, collected: false, phase: 3.1 },
+  { x: 96, homeX: 96, y: 290, left: 62, right: 128, vx: 0, collected: false, phase: 0.8 },
+  { x: 455, homeX: 455, y: 320, left: 412, right: 648, vx: 0, collected: false, phase: 2.4 },
+  { x: 635, homeX: 635, y: 320, left: 412, right: 648, vx: 0, collected: false, phase: 4.1 },
+  { x: 900, homeX: 900, y: 295, left: 870, right: 950, vx: 0, collected: false, phase: 5.2 }
+];
+let activeTokens = tokens.slice(0, 3);
 
 const marbles = [];
 const counterweights = [
@@ -175,6 +187,12 @@ function resetGame() {
   activeCrystals = selectedLevel === 1
     ? [crystals[0], crystals[2], crystals[4]]
     : crystals;
+  activeTokens = selectedLevel === 1 ? tokens.slice(0, 3) : tokens;
+  tokens.forEach((token) => {
+    token.x = token.homeX;
+    token.vx = 0;
+    token.collected = false;
+  });
   activeAssemblies.forEach((assembly) => {
     assembly.nodes.forEach((node) => {
       node.rotation = 0;
@@ -201,6 +219,7 @@ function resetGame() {
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
   crystalCount.textContent = "0 / " + activeCrystals.length;
+  tokenCount.textContent = "0 / " + activeTokens.length;
   weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
   updateTutorialTip();
 }
@@ -231,6 +250,20 @@ function isPlayerNearMicrometer(assembly = activeAssemblies[selectedAssemblyInde
 
 function allCrystalsCollected() {
   return activeCrystals.every((crystal) => crystal.collected);
+}
+
+function allTokensCollected() {
+  return activeTokens.every((token) => token.collected);
+}
+
+function isShieldingFromWind(targetX, targetY) {
+  if (!windState.active) return false;
+  const playerCenterX = player.x + player.w / 2;
+  const playerCenterY = player.y + player.h / 2;
+  return Math.abs(playerCenterY - targetY) < 54 &&
+    (windState.direction > 0
+      ? playerCenterX < targetX && targetX - playerCenterX < 62
+      : playerCenterX > targetX && playerCenterX - targetX < 62);
 }
 
 function allAssembliesCalibrated() {
@@ -267,6 +300,24 @@ function updateWind() {
     }
     crystal.atEdge = crystal.x <= leftLimit + 2 || crystal.x >= rightLimit - 2;
   }
+
+  for (const token of activeTokens) {
+    if (token.collected) continue;
+    const tokenIsShielded = isShieldingFromWind(token.x, token.y);
+    if (windState.active && !tokenIsShielded) {
+      token.vx = Math.max(-2.4, Math.min(2.4, token.vx + windState.direction * 0.075));
+    } else {
+      token.vx += (token.homeX - token.x) * 0.002;
+      token.vx *= tokenIsShielded ? 0.72 : 0.94;
+    }
+
+    token.x += token.vx;
+    if (token.x <= token.left || token.x >= token.right) {
+      token.x = Math.max(token.left, Math.min(token.right, token.x));
+      token.vx *= -0.48;
+    }
+  }
+
 }
 
 function updateTutorialTip() {
@@ -280,15 +331,15 @@ function updateTutorialTip() {
     message = "STEP 1/4 · WEST NODE: Press 1, then hold E/Q or drag its dial. Stop at the gold 50% tick to lock the west bridge.";
   } else if (!micrometer.nodes[1].locked) {
     message = "STEP 2/4 · EAST NODE: Press 2 and turn its screw-thimble to the gold 50% tick. Each node aligns one bridge.";
-  } else if (!allCrystalsCollected()) {
+  } else if (!allCrystalsCollected() || !allTokensCollected()) {
     const gustMessage = windState.active
-      ? "GUST " + (windState.direction > 0 ? "RIGHT" : "LEFT") + " — crystals are drifting toward the ledges."
+      ? "GUST " + (windState.direction > 0 ? "RIGHT" : "LEFT") + " — tokens drift; stand upwind to shield them."
       : windState.warning
-        ? "WIND BUILDING — secure nearby crystals before the gust."
-        : "Watch the wind indicator; gusts push crystals toward the ledges.";
-    message = "STEP 3/4 · " + gustMessage + " Wait for marbles, jump, and avoid both cracked counterweights.";
+        ? "WIND BUILDING — collect nearby tokens or shelter them from the gust."
+        : "Collect every light token; stand between an approaching gust and a token to shield it.";
+    message = "STEP 3/4 · " + gustMessage + " Watch the wind gauge and marble timing.";
   } else {
-    message = "STEP 4/4 · CLEAN RUN: Reach the east relay with both counterweights untouched.";
+    message = "STEP 4/4 · CLEAN RUN: All tokens secured. Reach the east relay with counterweights untouched.";
   }
 
   tutorialTip.textContent = message;
@@ -448,6 +499,12 @@ function update() {
   } else {
     player.vx *= 0.76;
   }
+  if (windState.active && player.y + player.h < HEIGHT - 8) {
+    const isShelteringToken = activeTokens.some((token) =>
+      !token.collected && isShieldingFromWind(token.x, token.y)
+    );
+    player.vx += windState.direction * (isShelteringToken ? 0.12 : 0.34);
+  }
 
   if (jumpPressed && player.grounded) {
     player.vy = -player.jumpForce;
@@ -515,6 +572,21 @@ function update() {
     }
   }
 
+  for (const token of activeTokens) {
+    if (token.collected) continue;
+    const tokenHitbox = { x: token.x - 10, y: token.y - 13, w: 20, h: 26 };
+    if (rectsOverlap(player, tokenHitbox)) {
+      token.collected = true;
+      token.vx = 0;
+      burst(token.x, token.y, "#f3d990", 12);
+      const collectedTokens = activeTokens.filter((item) => item.collected).length;
+      tokenCount.textContent = collectedTokens + " / " + activeTokens.length;
+      statusText.textContent = collectedTokens === activeTokens.length
+        ? "ALL LIGHT TOKENS SECURED"
+        : "TOKEN SECURED";
+    }
+  }
+
   const selectedAssembly = activeAssemblies[selectedAssemblyIndex];
   const nearMicrometer = isPlayerNearMicrometer(selectedAssembly);
 
@@ -578,13 +650,19 @@ function update() {
 
   if (running && rectsOverlap(player, gate)) {
     const cleanRun = selectedLevel !== 1 || counterweights.every((weight) => !weight.triggered);
-    if (allAssembliesCalibrated() && allCrystalsCollected() && cleanRun) {
+    if (allAssembliesCalibrated() && allCrystalsCollected() && allTokensCollected() && cleanRun) {
       won = true;
       running = false;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
       statusText.textContent = "MISSION COMPLETE";
     } else {
-      statusText.textContent = allAssembliesCalibrated() ? "FIND ALL JADE CRYSTALS" : "ALIGN THE BRIDGES FIRST";
+      statusText.textContent = !allAssembliesCalibrated()
+        ? "ALIGN THE BRIDGES FIRST"
+        : !allCrystalsCollected()
+          ? "FIND ALL JADE CRYSTALS"
+          : !allTokensCollected()
+            ? "SECURE ALL WIND TOKENS"
+            : "REACH THE RELAY CLEAN";
     }
   }
 
@@ -1151,8 +1229,60 @@ function drawCrystals() {
   }
 }
 
+function drawTokens() {
+  for (const token of activeTokens) {
+    if (token.collected) continue;
+    const bob = Math.sin(frame * 0.055 + token.phase) * 4;
+    const nearEdge = token.x <= token.left + 8 || token.x >= token.right - 8;
+    ctx.save();
+    ctx.translate(token.x, token.y + bob);
+
+    if (windState.active) {
+      ctx.strokeStyle = "rgba(241, 211, 142, 0.7)";
+      ctx.lineWidth = 1;
+      for (let streak = 0; streak < 2; streak += 1) {
+        const streakY = (streak - 0.5) * 5;
+        ctx.beginPath();
+        ctx.moveTo(-windState.direction * 15, streakY);
+        ctx.lineTo(-windState.direction * 7, streakY);
+        ctx.stroke();
+      }
+    }
+
+    if (nearEdge) {
+      ctx.strokeStyle = "rgba(255, 188, 112, 0.9)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15 + Math.sin(frame * 0.12) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.rotate(Math.sin(frame * 0.035 + token.phase) * 0.12);
+    ctx.shadowColor = "#f3d990";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#f3d990";
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(8, -5);
+    ctx.lineTo(7, 7);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-7, 7);
+    ctx.lineTo(-8, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#fff2c3";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#8f6c3e";
+    ctx.fillRect(-1, -7, 2, 13);
+    ctx.restore();
+  }
+}
+
 function drawGate() {
-  const unlocked = allAssembliesCalibrated() && allCrystalsCollected();
+  const unlocked = allAssembliesCalibrated() &&
+    allCrystalsCollected() &&
+    allTokensCollected();
   ctx.save();
   ctx.translate(gate.x, gate.y);
   ctx.strokeStyle = unlocked ? "#70ffc1" : "#425e54";
@@ -1263,6 +1393,7 @@ function draw() {
   drawMicrometer();
   drawGate();
   drawCrystals();
+  drawTokens();
   if (selectedLevel > 1) drawEnemy();
   drawPlayer();
   drawMarbles();

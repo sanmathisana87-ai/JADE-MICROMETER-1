@@ -41,8 +41,7 @@ const platforms = [
   { x: 48, y: 300, w: 86, h: 22 },
   { x: 430, y: 340, w: 190, h: 22 },
   { x: 850, y: 410, w: 110, h: 22, kind: "lift", restX: 850, restY: 410, alignedX: 850, alignedY: 382 },
-  { x: 850, y: 315, w: 110, h: 22 },
-  { x: 465, y: 245, w: 110, h: 22 }
+  { x: 850, y: 315, w: 110, h: 22 }
 ];
 const bridgePlatforms = platforms.filter((platform) => platform.kind === "bridge");
 
@@ -357,19 +356,21 @@ function update() {
     }
   }
 
-  enemy.x += enemy.vx;
-  if (enemy.x <= enemy.minX || enemy.x >= enemy.maxX) {
-    enemy.vx *= -1;
+  if (selectedLevel > 1) {
+    enemy.x += enemy.vx;
+    if (enemy.x <= enemy.minX || enemy.x >= enemy.maxX) {
+      enemy.vx *= -1;
+    }
   }
 
-  for (const crystal of crystals) {
+  for (const crystal of activeCrystals) {
     if (!crystal.collected) {
       const hitbox = { x: crystal.x - 12, y: crystal.y - 16, w: 24, h: 32 };
       if (rectsOverlap(player, hitbox)) {
         crystal.collected = true;
         burst(crystal.x, crystal.y, "#70ffc1", 16);
-        const collected = crystals.filter((item) => item.collected).length;
-        crystalCount.textContent = collected + " / " + crystals.length;
+        const collected = activeCrystals.filter((item) => item.collected).length;
+        crystalCount.textContent = collected + " / " + activeCrystals.length;
         statusText.textContent = collected === crystals.length ? "ALL CRYSTALS FOUND" : "CRYSTAL ACQUIRED";
       }
     }
@@ -378,15 +379,16 @@ function update() {
   const nearMicrometer = isPlayerNearMicrometer();
 
   if (nearMicrometer && !micrometer.activated) {
-    if (keys.KeyE) {
+    const selectedNode = micrometer.nodes[selectedNodeIndex];
+    if (selectedNode.locked) {
+      statusText.textContent = selectedNode.label + " NODE LOCKED — SELECT OTHER NODE";
+    } else if (keys.KeyE) {
       applyMicrometerRotation(0.12);
     } else if (keys.KeyQ) {
       applyMicrometerRotation(-0.12);
-    } else if (micrometer.rotation > 0) {
-      const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
-      statusText.textContent = "DIAL " + alignment + "% — TARGET 50%";
     } else {
-      statusText.textContent = "SET DIAL TO 50% TO ALIGN";
+      const alignment = Math.floor(selectedNode.rotation / micrometer.requiredRotation * 100);
+      statusText.textContent = selectedNode.label + " NODE " + alignment + "% — TARGET 50%";
     }
   }
 
@@ -400,7 +402,7 @@ function update() {
     }
   }
 
-  if (rectsOverlap(player, enemy)) {
+  if (selectedLevel > 1 && rectsOverlap(player, enemy)) {
     lost = true;
     running = false;
     burst(player.x + player.w / 2, player.y + player.h / 2, "#ff6b78", 24);
@@ -664,95 +666,84 @@ function drawPlatforms() {
 }
 
 function drawMicrometer() {
-  const x = micrometer.x;
-  const y = micrometer.y;
-
   ctx.save();
-  ctx.translate(x, y);
   ctx.shadowColor = micrometer.activated ? "#70ffc1" : "rgba(5, 21, 16, 0.55)";
   ctx.shadowBlur = micrometer.activated ? 18 : 7;
 
+  ctx.translate(micrometer.x, micrometer.y);
   ctx.fillStyle = "#263c31";
-  ctx.fillRect(-50, -10, 100, 11);
+  ctx.fillRect(-68, -10, 136, 11);
   ctx.fillStyle = "#c3a66d";
-  ctx.fillRect(-50, -10, 100, 3);
+  ctx.fillRect(-68, -10, 136, 3);
   ctx.fillStyle = "#355c48";
-  ctx.fillRect(-43, -7, 86, 7);
+  ctx.fillRect(-59, -7, 118, 7);
 
-  ctx.fillStyle = "#174532";
+  ctx.fillStyle = "#173f31";
   ctx.beginPath();
-  ctx.moveTo(-40, -76);
-  ctx.lineTo(10, -76);
-  ctx.lineTo(10, -63);
-  ctx.lineTo(-26, -63);
-  ctx.lineTo(-26, -24);
-  ctx.lineTo(10, -24);
-  ctx.lineTo(10, -11);
-  ctx.lineTo(-40, -11);
-  ctx.closePath();
+  ctx.roundRect(-62, -78, 124, 65, 5);
   ctx.fill();
   ctx.strokeStyle = "#a0c6a0";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = "#c5a969";
-  ctx.fillRect(-34, -71, 36, 3);
-  ctx.fillRect(-34, -16, 36, 3);
-  for (let tick = 0; tick < 6; tick += 1) {
-    ctx.fillRect(-30 + tick * 6, -68, 1, 4);
-  }
+  micrometer.nodes.forEach((node, index) => {
+    const centerX = node.offsetX;
+    const centerY = -42;
+    const progress = node.rotation / micrometer.requiredRotation;
+    const faceColor = node.locked ? "#70ffc1" : "#c4a565";
 
-  ctx.fillStyle = "#bdc5a2";
-  ctx.fillRect(-7, -47, 12, 15);
-  ctx.fillStyle = "#536c58";
-  ctx.fillRect(-5, -45, 9, 11);
+    ctx.fillStyle = "#c3a66d";
+    ctx.fillRect(centerX - 18, -69, 36, 3);
+    ctx.fillRect(centerX - 4, -26, 8, 14);
+    ctx.fillStyle = "#7c9b7b";
+    ctx.fillRect(centerX - 7, -29, 14, 5);
 
-  ctx.fillStyle = "#879986";
-  ctx.fillRect(3, -44, 39, 9);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(3, -44, 39, 9);
-  ctx.clip();
-  ctx.strokeStyle = "#d7c58d";
-  ctx.lineWidth = 2;
-  const threadOffset = (micrometer.rotation * 8) % 8;
-  for (let threadX = -5 + threadOffset; threadX < 48; threadX += 8) {
+    ctx.fillStyle = "#a98e57";
     ctx.beginPath();
-    ctx.moveTo(threadX, -45);
-    ctx.lineTo(threadX + 7, -34);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  ctx.fillStyle = "#b69b5e";
-  ctx.beginPath();
-  ctx.arc(43, -39.5, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#f0d99c";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(43, -39.5);
-  ctx.rotate(micrometer.rotation);
-  ctx.lineWidth = 3;
-  for (let spoke = 0; spoke < 8; spoke += 1) {
-    ctx.strokeStyle = spoke === 0 ? "#f5e3a4" : "#3f634d";
-    const angle = spoke * Math.PI / 4;
+    ctx.arc(centerX, centerY, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = node.locked ? "#287c59" : "#274a3b";
     ctx.beginPath();
-    ctx.moveTo(Math.cos(angle) * 4, Math.sin(angle) * 4);
-    ctx.lineTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
+    ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = index === selectedNodeIndex ? "#efffe1" : "#77937a";
+    ctx.lineWidth = index === selectedNodeIndex ? 2 : 1;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
     ctx.stroke();
-  }
-  ctx.fillStyle = "#e5d49e";
-  ctx.beginPath();
-  ctx.arc(0, 0, 3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 
-  ctx.fillStyle = "#e7dba9";
-  ctx.font = "bold 7px Consolas, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("JADE", -15, -2);
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(node.rotation);
+    ctx.strokeStyle = faceColor;
+    ctx.lineWidth = 2;
+    for (let tick = 0; tick < 12; tick += 1) {
+      const angle = tick * Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * 8, Math.sin(angle) * 8);
+      ctx.lineTo(Math.cos(angle) * (tick % 3 === 0 ? 12 : 10), Math.sin(angle) * (tick % 3 === 0 ? 12 : 10));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#f5e3a4";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -9);
+    ctx.stroke();
+    ctx.fillStyle = "#f5e3a4";
+    ctx.beginPath();
+    ctx.arc(0, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = node.locked ? "#70ffc1" : "#e7dba9";
+    ctx.font = "bold 8px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText((index + 1) + " " + node.label, centerX, -73);
+    ctx.fillStyle = "#b9ffe1";
+    ctx.font = "7px Consolas, monospace";
+    ctx.fillText(Math.floor(progress * 100) + "%", centerX, -15);
+  });
   ctx.restore();
 }
 
@@ -760,34 +751,45 @@ function drawMicrometerPrompt() {
   if (!running) return;
   if (!isPlayerNearMicrometer()) return;
 
-  const progress = micrometer.rotation / micrometer.requiredRotation;
-  const prompt = micrometer.activated
-    ? "BRIDGES CALIBRATED"
-    : progress < micrometer.alignmentTarget
-      ? "TURN TO 50% ALIGNMENT"
-      : "TURN BACK TO 50%";
-
   ctx.save();
-  ctx.font = "bold 11px Consolas, monospace";
+  ctx.font = "bold 10px Consolas, monospace";
   ctx.textAlign = "center";
-  const promptWidth = ctx.measureText(prompt).width + 24;
+  const promptWidth = 226;
   const promptX = micrometer.x - promptWidth / 2;
-  const promptY = micrometer.y - 103;
-  ctx.fillStyle = "rgba(5, 21, 16, 0.88)";
-  ctx.fillRect(promptX, promptY, promptWidth, 25);
-  ctx.strokeStyle = "rgba(112, 255, 193, 0.75)";
-  ctx.strokeRect(promptX, promptY, promptWidth, 25);
+  const promptY = micrometer.y - 137;
+  ctx.fillStyle = "rgba(5, 21, 16, 0.9)";
+  ctx.fillRect(promptX, promptY, promptWidth, 67);
+  ctx.strokeStyle = micrometer.activated ? "#70ffc1" : "rgba(112, 255, 193, 0.75)";
+  ctx.strokeRect(promptX, promptY, promptWidth, 67);
   ctx.fillStyle = "#b9ffe1";
-  ctx.fillText(prompt, micrometer.x, promptY + 16);
-  if (!micrometer.activated) {
+  ctx.fillText(
+    micrometer.activated ? "TWO-NODE ASSEMBLY CALIBRATED" : "SELECT NODE 1 / 2  •  DIAL TARGET 50%",
+    micrometer.x,
+    promptY + 13
+  );
+
+  micrometer.nodes.forEach((node, index) => {
+    const rowY = promptY + 22 + index * 13;
+    const progress = node.rotation / micrometer.requiredRotation;
+    ctx.fillStyle = index === selectedNodeIndex ? "#f5e3a4" : "#91bbaa";
+    ctx.textAlign = "left";
+    ctx.fillText((index + 1) + " " + node.label, promptX + 8, rowY + 5);
+    ctx.textAlign = "right";
+    ctx.fillStyle = node.locked ? "#70ffc1" : "#b9ffe1";
+    ctx.fillText(node.locked ? "LOCKED" : Math.floor(progress * 100) + "%", promptX + promptWidth - 8, rowY + 5);
+    const barX = promptX + 70;
+    const barWidth = 82;
     ctx.fillStyle = "rgba(185, 255, 225, 0.22)";
-    ctx.fillRect(promptX, promptY + 27, promptWidth, 3);
-    ctx.fillStyle = "#70ffc1";
-    ctx.fillRect(promptX, promptY + 27, promptWidth * progress, 3);
-    const targetX = promptX + promptWidth * micrometer.alignmentTarget;
+    ctx.fillRect(barX, rowY + 1, barWidth, 4);
+    ctx.fillStyle = node.locked ? "#70ffc1" : "#4fbf91";
+    ctx.fillRect(barX, rowY + 1, barWidth * progress, 4);
     ctx.fillStyle = "#f5e3a4";
-    ctx.fillRect(targetX - 1, promptY + 24, 3, 9);
-  }
+    ctx.fillRect(barX + barWidth * micrometer.alignmentTarget - 1, rowY - 1, 2, 8);
+  });
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#b9ffe1";
+  ctx.fillText("1 / 2 SELECT  •  E/Q TURN  •  DRAG DIAL", micrometer.x, promptY + 63);
   ctx.restore();
 }
 
@@ -1000,6 +1002,12 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyR") {
     resetGame();
   }
+  if (event.code === "Digit1" || event.code === "Digit2") {
+    selectedNodeIndex = Number(event.code.slice(-1)) - 1;
+    if (running) {
+      statusText.textContent = "SELECTED " + micrometer.nodes[selectedNodeIndex].label + " NODE";
+    }
+  }
 });
 
 window.addEventListener("keyup", (event) => {
@@ -1019,33 +1027,52 @@ function getCanvasPoint(event) {
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !running || micrometer.activated) return;
   const point = getCanvasPoint(event);
-  const dialX = micrometer.x + 43;
-  const dialY = micrometer.y - 39.5;
-
-  if (Math.hypot(point.x - dialX, point.y - dialY) > 20) return;
+  const nodeIndex = micrometer.nodes.findIndex((node) => {
+    const dialX = micrometer.x + node.offsetX;
+    const dialY = micrometer.y - 39;
+    return Math.hypot(point.x - dialX, point.y - dialY) <= 19;
+  });
+  if (nodeIndex < 0) return;
   if (!isPlayerNearMicrometer()) {
     statusText.textContent = "MOVE CLOSER TO THE MICROMETER";
     return;
   }
 
+  selectedNodeIndex = nodeIndex;
+  const node = micrometer.nodes[nodeIndex];
+  if (node.locked) {
+    statusText.textContent = node.label + " NODE ALREADY CALIBRATED";
+    return;
+  }
   dialDragging = true;
-  previousDialAngle = Math.atan2(point.y - dialY, point.x - dialX);
+  previousDialAngle = Math.atan2(
+    point.y - (micrometer.y - 39),
+    point.x - (micrometer.x + node.offsetX)
+  );
   canvas.setPointerCapture(event.pointerId);
   event.preventDefault();
 });
 
 canvas.addEventListener("pointermove", (event) => {
   const point = getCanvasPoint(event);
-  const dialX = micrometer.x + 43;
-  const dialY = micrometer.y - 39.5;
   if (!dialDragging) {
-    canvas.style.cursor = Math.hypot(point.x - dialX, point.y - dialY) <= 20
+    const overDial = micrometer.nodes.some((node) =>
+      Math.hypot(
+        point.x - (micrometer.x + node.offsetX),
+        point.y - (micrometer.y - 39)
+      ) <= 19
+    );
+    canvas.style.cursor = overDial
       ? "grab"
       : "default";
     return;
   }
 
-  const angle = Math.atan2(point.y - dialY, point.x - dialX);
+  const node = micrometer.nodes[selectedNodeIndex];
+  const angle = Math.atan2(
+    point.y - (micrometer.y - 39),
+    point.x - (micrometer.x + node.offsetX)
+  );
   let delta = angle - previousDialAngle;
 
   if (delta > Math.PI) delta -= Math.PI * 2;

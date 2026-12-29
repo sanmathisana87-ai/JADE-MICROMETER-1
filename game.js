@@ -91,10 +91,10 @@ const counterweights = [
   { x: 925, y: 488, w: 32, h: 20, triggered: false }
 ];
 const level2Counterweights = [
-  { x: 220, y: 488, w: 34, h: 24, phaseOffset: 0, state: "stable", seconds: 0 },
-  { x: 340, y: 488, w: 34, h: 24, phaseOffset: 45, state: "stable", seconds: 0 },
-  { x: 700, y: 488, w: 34, h: 24, phaseOffset: 90, state: "stable", seconds: 0 },
-  { x: 800, y: 488, w: 34, h: 24, phaseOffset: 135, state: "stable", seconds: 0 }
+  { x: 220, y: 488, w: 34, h: 24, phaseOffset: 0, assemblyIndex: 0, nodeIndex: 0, state: "stable", seconds: 0 },
+  { x: 340, y: 488, w: 34, h: 24, phaseOffset: 45, assemblyIndex: 0, nodeIndex: 1, state: "stable", seconds: 0 },
+  { x: 700, y: 488, w: 34, h: 24, phaseOffset: 90, assemblyIndex: 1, nodeIndex: 0, state: "stable", seconds: 0 },
+  { x: 800, y: 488, w: 34, h: 24, phaseOffset: 135, assemblyIndex: 1, nodeIndex: 1, state: "stable", seconds: 0 }
 ];
 
 const micrometer = {
@@ -177,8 +177,13 @@ function resetGame() {
   activeAssemblies = selectedLevel === 1
     ? [micrometer]
     : [micrometer, secondMicrometer];
-  micrometer.x = selectedLevel === 1 ? 560 : 465;
-  secondMicrometer.x = 595;
+  micrometer.x = selectedLevel === 1 ? 560 : 455;
+  secondMicrometer.x = 620;
+  activeAssemblies.forEach((assembly) => {
+    assembly.nodes.forEach((node, index) => {
+      node.offsetX = selectedLevel === 1 ? (index === 0 ? -22 : 22) : (index === 0 ? -35 : 35);
+    });
+  });
   Object.assign(player, {
     x: selectedLevel === 1 ? 470 : 420,
     y: 298,
@@ -255,13 +260,17 @@ function burst(x, y, color, amount = 12) {
   }
 }
 
-function isPlayerNearMicrometer(assembly = activeAssemblies[selectedAssemblyIndex]) {
+function isPlayerNearMicrometer(assembly = activeAssemblies[selectedAssemblyIndex], nodeIndex = null) {
   const playerCenterX = player.x + player.w / 2;
   const playerCenterY = player.y + player.h / 2;
+  const node = nodeIndex === null ? null : assembly.nodes[nodeIndex];
+  const targetX = node ? assembly.x + node.offsetX : assembly.x;
+  const targetY = node ? assembly.y - 42 : assembly.y - 40;
+  const reach = node ? (selectedLevel === 2 ? 32 : 56) : 88;
   return Math.hypot(
-    playerCenterX - assembly.x,
-    playerCenterY - (assembly.y - 40)
-  ) < 88;
+    playerCenterX - targetX,
+    playerCenterY - targetY
+  ) < reach;
 }
 
 function allCrystalsCollected() {
@@ -365,7 +374,33 @@ function updateLevel2Counterweights() {
 }
 
 function updateTutorialTip() {
-  if (!running || selectedLevel !== 1) {
+  if (!running) {
+    tutorialTip.hidden = true;
+    return;
+  }
+
+  if (selectedLevel === 2) {
+    const urgentWeight = level2Counterweights.find((weight) =>
+      weight.state === "unstable" ||
+      (weight.state === "warning" && weight.seconds <= 2)
+    );
+    if (urgentWeight) {
+      const assembly = activeAssemblies[urgentWeight.assemblyIndex];
+      const node = assembly.nodes[urgentWeight.nodeIndex];
+      tutorialTip.textContent = urgentWeight.state === "unstable"
+        ? "UNSTABLE COUNTERWEIGHT · EVACUATE " + assembly.label + " / " + node.label + " NOW. Reposition to another node!"
+        : "COUNTERWEIGHT WARNING · " + urgentWeight.seconds + "s to instability at " +
+          assembly.label + " / " + node.label + ". Move to another node!";
+    } else {
+      tutorialTip.textContent = allAssembliesCalibrated()
+        ? "ADVANCED ROUTE · Cross four bridge spans, collect every crystal and wind token, and time your moves between counterweight cycles."
+        : "TWO TABLETS · Select each numbered node and move close to its dial. Calibrate at the gold 50% mark; advance to the next node before its counterweight falls.";
+    }
+    tutorialTip.hidden = false;
+    return;
+  }
+
+  if (selectedLevel !== 1) {
     tutorialTip.hidden = true;
     return;
   }
@@ -396,7 +431,7 @@ function applyMicrometerRotation(
   assembly = activeAssemblies[selectedAssemblyIndex]
 ) {
   const node = assembly.nodes[nodeIndex];
-  if (!running || !isPlayerNearMicrometer(assembly) || !node || node.locked || amount === 0) {
+  if (!running || !node || !isPlayerNearMicrometer(assembly, nodeIndex) || node.locked || amount === 0) {
     return;
   }
 
@@ -417,6 +452,16 @@ function applyMicrometerRotation(
       statusText.textContent = "ALL BRIDGES CALIBRATED";
       spawnBridgeMarbles();
       burst(assembly.x, assembly.y - 40, "#70ffc1", 32);
+    } else {
+      for (let nextAssembly = 0; nextAssembly < activeAssemblies.length; nextAssembly += 1) {
+        const nextNode = activeAssemblies[nextAssembly].nodes.findIndex((item) => !item.locked);
+        if (nextNode < 0) continue;
+        selectedAssemblyIndex = nextAssembly;
+        selectedNodeIndex = nextNode;
+        statusText.textContent = "REPOSITION TO " + activeAssemblies[nextAssembly].label +
+          " / " + activeAssemblies[nextAssembly].nodes[nextNode].label;
+        break;
+      }
     }
   } else {
     const alignment = Math.floor(node.rotation / assembly.requiredRotation * 100);
@@ -637,7 +682,9 @@ function update() {
 
   if (nearMicrometer && !allAssembliesCalibrated()) {
     const selectedNode = selectedAssembly.nodes[selectedNodeIndex];
-    if (selectedNode.locked) {
+    if (!isPlayerNearMicrometer(selectedAssembly, selectedNodeIndex)) {
+      statusText.textContent = "MOVE CLOSER TO " + selectedNode.label + " NODE";
+    } else if (selectedNode.locked) {
       statusText.textContent = selectedNode.label + " NODE LOCKED — SELECT ANOTHER NODE";
     } else if (keys.KeyE) {
       applyMicrometerRotation(0.12);
@@ -681,10 +728,13 @@ function update() {
   if (selectedLevel === 2 && running) {
     for (const weight of level2Counterweights) {
       const hitbox = { x: weight.x, y: weight.y - weight.h, w: weight.w, h: weight.h };
-      if (weight.state === "unstable" && rectsOverlap(player, hitbox)) {
+      const linkedAssembly = activeAssemblies[weight.assemblyIndex];
+      const playerAtLinkedNode = isPlayerNearMicrometer(linkedAssembly, weight.nodeIndex);
+      if (weight.state === "unstable" &&
+          (rectsOverlap(player, hitbox) || playerAtLinkedNode)) {
         lost = true;
         running = false;
-        lossReason = "COUNTERWEIGHT FALL";
+        lossReason = "NODE SHOCKWAVE";
         statusText.textContent = lossReason;
         burst(weight.x + weight.w / 2, weight.y - weight.h / 2, "#ff8068", 26);
         break;
@@ -1147,6 +1197,15 @@ function drawMicrometer() {
       const centerX = node.offsetX;
       const centerY = -42;
       const progress = node.rotation / assembly.requiredRotation;
+      const linkedWeight = selectedLevel === 2
+        ? level2Counterweights.find((weight) =>
+          weight.assemblyIndex === assemblyIndex && weight.nodeIndex === nodeIndex)
+        : null;
+      const nodeWarning = linkedWeight &&
+        (linkedWeight.state === "warning" || linkedWeight.state === "unstable");
+      const nodeAlertColor = linkedWeight && linkedWeight.state === "unstable"
+        ? "#ff705f"
+        : "#f3d28a";
 
       ctx.fillStyle = "#c3a66d";
       ctx.fillRect(centerX - 18, -69, 36, 3);
@@ -1169,6 +1228,13 @@ function drawMicrometer() {
       ctx.beginPath();
       ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
       ctx.stroke();
+      if (nodeWarning) {
+        ctx.strokeStyle = nodeAlertColor;
+        ctx.lineWidth = linkedWeight.state === "unstable" ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 20 + (linkedWeight.state === "unstable" ? Math.sin(frame * 0.2) * 2 : 0), 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.save();
       ctx.translate(centerX, centerY);
@@ -1201,6 +1267,15 @@ function drawMicrometer() {
       ctx.fillStyle = "#b9ffe1";
       ctx.font = "7px Consolas, monospace";
       ctx.fillText(Math.floor(progress * 100) + "%", centerX, -15);
+      if (nodeWarning) {
+        ctx.fillStyle = nodeAlertColor;
+        ctx.font = "bold 7px Consolas, monospace";
+        ctx.fillText(
+          linkedWeight.state === "unstable" ? "EVACUATE" : linkedWeight.seconds + "s TO FALL",
+          centerX,
+          1
+        );
+      }
     });
 
     ctx.fillStyle = "#e7dba9";
@@ -1585,8 +1660,8 @@ canvas.addEventListener("pointerdown", (event) => {
   if (!selectedDial) return;
 
   const assembly = activeAssemblies[selectedDial.assemblyIndex];
-  if (!isPlayerNearMicrometer(assembly)) {
-    statusText.textContent = "MOVE CLOSER TO THE MICROMETER";
+  if (!isPlayerNearMicrometer(assembly, selectedDial.nodeIndex)) {
+    statusText.textContent = "MOVE CLOSER TO THE SELECTED NODE";
     return;
   }
 

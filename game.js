@@ -19,8 +19,8 @@ let dialDragging = false;
 let previousDialAngle = null;
 
 const player = {
-  x: 64,
-  y: 430,
+  x: 470,
+  y: 298,
   w: 32,
   h: 42,
   vx: 0,
@@ -32,43 +32,44 @@ const player = {
 };
 
 const platforms = [
-  { x: 0, y: 488, w: 286, h: 52 },
-  { x: 250, y: 488, w: 120, h: 12, kind: "bridge", restX: 250, restWidth: 120, alignedX: 286, alignedWidth: 84 },
-  { x: 370, y: 488, w: 260, h: 52 },
-  { x: 600, y: 488, w: 120, h: 12, kind: "bridge", restX: 600, restWidth: 120, alignedX: 630, alignedWidth: 90 },
-  { x: 720, y: 488, w: 240, h: 52 },
-  { x: 0, y: 370, w: 190, h: 22 },
-  { x: 250, y: 420, w: 150, h: 22 },
-  { x: 455, y: 340, w: 170, h: 22 },
-  { x: 690, y: 410, w: 150, h: 22, kind: "lift", restX: 690, restY: 410, alignedX: 666, alignedY: 382 },
-  { x: 790, y: 290, w: 170, h: 22 },
-  { x: 130, y: 250, w: 155, h: 22 },
-  { x: 360, y: 205, w: 150, h: 22 }
+  { x: 0, y: 488, w: 190, h: 52 },
+  { x: 130, y: 488, w: 300, h: 12, kind: "bridge", alignedX: 190, alignedWidth: 240 },
+  { x: 430, y: 488, w: 190, h: 52 },
+  { x: 560, y: 488, w: 270, h: 12, kind: "bridge", alignedX: 620, alignedWidth: 210 },
+  { x: 830, y: 488, w: 130, h: 52 },
+  { x: 0, y: 400, w: 130, h: 22 },
+  { x: 48, y: 300, w: 86, h: 22 },
+  { x: 430, y: 340, w: 190, h: 22 },
+  { x: 850, y: 410, w: 110, h: 22, kind: "lift", restX: 850, restY: 410, alignedX: 850, alignedY: 382 },
+  { x: 850, y: 315, w: 110, h: 22 },
+  { x: 465, y: 245, w: 110, h: 22 }
 ];
 
 const crystals = [
-  { x: 92, y: 326, collected: false, phase: 0 },
-  { x: 312, y: 374, collected: false, phase: 1.2 },
+  { x: 80, y: 356, collected: false, phase: 0 },
+  { x: 112, y: 356, collected: false, phase: 1.2 },
   { x: 485, y: 294, collected: false, phase: 2.4 },
-  { x: 756, y: 364, collected: false, phase: 3.6 },
-  { x: 875, y: 244, collected: false, phase: 4.8 }
+  { x: 875, y: 365, collected: false, phase: 3.6 },
+  { x: 900, y: 260, collected: false, phase: 4.8 }
 ];
 
 const micrometer = {
   x: 560,
   y: 340,
   rotation: 0,
-  requiredRotation: Math.PI * 6,
+  requiredRotation: Math.PI * 4,
+  alignmentTarget: 0.5,
+  alignmentTolerance: 0.015,
   activated: false
 };
 
 const enemy = {
-  x: 700,
+  x: 850,
   y: 448,
   w: 36,
   h: 40,
-  minX: 610,
-  maxX: 820,
+  minX: 840,
+  maxX: 920,
   vx: 1.35
 };
 
@@ -89,14 +90,14 @@ function rectsOverlap(a, b) {
 
 function resetGame() {
   Object.assign(player, {
-    x: 64,
-    y: 430,
+    x: 470,
+    y: 298,
     vx: 0,
     vy: 0,
     grounded: false,
     facing: 1
   });
-  enemy.x = 700;
+  enemy.x = 850;
   enemy.vx = selectedLevel === 1 ? 1.1 : selectedLevel === 2 ? 1.55 : 2.05;
   crystals.forEach((crystal) => {
     crystal.collected = false;
@@ -141,8 +142,7 @@ function allCrystalsCollected() {
 }
 
 function applyMicrometerRotation(amount) {
-  if (!running || micrometer.activated || !allCrystalsCollected() ||
-      !isPlayerNearMicrometer() || amount === 0) {
+  if (!running || micrometer.activated || !isPlayerNearMicrometer() || amount === 0) {
     return;
   }
 
@@ -151,25 +151,35 @@ function applyMicrometerRotation(amount) {
     Math.min(micrometer.requiredRotation, micrometer.rotation + amount)
   );
 
-  if (micrometer.rotation >= micrometer.requiredRotation) {
+  const progress = micrometer.rotation / micrometer.requiredRotation;
+  if (Math.abs(progress - micrometer.alignmentTarget) <= micrometer.alignmentTolerance) {
+    micrometer.rotation = micrometer.requiredRotation * micrometer.alignmentTarget;
     micrometer.activated = true;
-    statusText.textContent = "RELAY ALIGNED";
+    statusText.textContent = "BRIDGES CALIBRATED";
+    updateMechanismPlatforms();
     burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
   } else {
     const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
-    statusText.textContent = "BRIDGES ALIGNING " + alignment + "%";
+    statusText.textContent = "DIAL " + alignment + "% — TARGET 50%";
   }
 }
 
 function updateMechanismPlatforms() {
   const progress = micrometer.rotation / micrometer.requiredRotation;
+  const bridgeOffset = (progress - micrometer.alignmentTarget) * 120;
+  const liftProgress = Math.max(
+    0,
+    1 - Math.abs(progress - micrometer.alignmentTarget) / micrometer.alignmentTarget
+  );
+
   for (const platform of platforms) {
     if (platform.kind === "bridge") {
-      platform.x = platform.restX + (platform.alignedX - platform.restX) * progress;
-      platform.w = platform.restWidth + (platform.alignedWidth - platform.restWidth) * progress;
+      platform.x = platform.alignedX + bridgeOffset;
+      platform.w = platform.alignedWidth - bridgeOffset;
+      platform.enabled = micrometer.activated;
     } else if (platform.kind === "lift") {
-      platform.x = platform.restX + (platform.alignedX - platform.restX) * progress;
-      platform.y = platform.restY + (platform.alignedY - platform.restY) * progress;
+      platform.x = platform.restX + (platform.alignedX - platform.restX) * liftProgress;
+      platform.y = platform.restY + (platform.alignedY - platform.restY) * liftProgress;
     }
   }
 }

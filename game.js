@@ -15,6 +15,8 @@ const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const keys = {};
 let jumpPressed = false;
+let dialDragging = false;
+let previousDialAngle = null;
 
 const player = {
   x: 64,
@@ -125,6 +127,39 @@ function burst(x, y, color, amount = 12) {
   }
 }
 
+function isPlayerNearMicrometer() {
+  const playerCenterX = player.x + player.w / 2;
+  const playerCenterY = player.y + player.h / 2;
+  return Math.hypot(
+    playerCenterX - micrometer.x,
+    playerCenterY - (micrometer.y - 40)
+  ) < 88;
+}
+
+function allCrystalsCollected() {
+  return crystals.every((crystal) => crystal.collected);
+}
+
+function applyMicrometerRotation(amount) {
+  if (!running || micrometer.activated || !allCrystalsCollected() ||
+      !isPlayerNearMicrometer() || amount === 0) {
+    return;
+  }
+
+  micrometer.rotation = Math.max(
+    0,
+    Math.min(micrometer.requiredRotation, micrometer.rotation + amount)
+  );
+
+  if (micrometer.rotation >= micrometer.requiredRotation) {
+    micrometer.activated = true;
+    statusText.textContent = "RELAY ALIGNED";
+    burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
+  } else {
+    statusText.textContent = "TURNING JADE SCREW";
+  }
+}
+
 function update() {
   if (!running) return;
 
@@ -204,31 +239,16 @@ function update() {
     }
   }
 
-  const allCollected = crystals.every((crystal) => crystal.collected);
-  const playerCenterX = player.x + player.w / 2;
-  const playerCenterY = player.y + player.h / 2;
-  const nearMicrometer = Math.hypot(
-    playerCenterX - micrometer.x,
-    playerCenterY - (micrometer.y - 40)
-  ) < 88;
+  const allCollected = allCrystalsCollected();
+  const nearMicrometer = isPlayerNearMicrometer();
 
   if (nearMicrometer && !micrometer.activated) {
     if (!allCollected) {
       statusText.textContent = "MICROMETER LOCKED";
     } else if (keys.KeyE) {
-      micrometer.rotation = Math.min(
-        micrometer.requiredRotation,
-        micrometer.rotation + 0.12
-      );
-      statusText.textContent = "TURNING JADE SCREW";
-
-      if (micrometer.rotation >= micrometer.requiredRotation) {
-        micrometer.activated = true;
-        statusText.textContent = "RELAY ALIGNED";
-        burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
-      }
+      applyMicrometerRotation(0.12);
     } else {
-      statusText.textContent = "HOLD E TO TURN";
+      statusText.textContent = "HOLD E OR DRAG DIAL";
     }
   }
 
@@ -574,22 +594,16 @@ function drawMicrometer() {
 
 function drawMicrometerPrompt() {
   if (!running) return;
-  const playerCenterX = player.x + player.w / 2;
-  const playerCenterY = player.y + player.h / 2;
-  const nearMicrometer = Math.hypot(
-    playerCenterX - micrometer.x,
-    playerCenterY - (micrometer.y - 40)
-  ) < 88;
-  if (!nearMicrometer) return;
+  if (!isPlayerNearMicrometer()) return;
 
-  const allCollected = crystals.every((crystal) => crystal.collected);
+  const allCollected = allCrystalsCollected();
   const prompt = micrometer.activated
     ? "RELAY ALIGNED"
     : !allCollected
       ? "COLLECT ALL CRYSTALS"
       : keys.KeyE
         ? "TURNING SCREW"
-        : "HOLD E TO TURN";
+        : "HOLD E OR DRAG DIAL";
   const progress = micrometer.rotation / micrometer.requiredRotation;
 
   ctx.save();
@@ -775,6 +789,68 @@ window.addEventListener("keyup", (event) => {
 });
 
 startButton.addEventListener("click", resetGame);
+
+function getCanvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - bounds.left) * WIDTH / bounds.width,
+    y: (event.clientY - bounds.top) * HEIGHT / bounds.height
+  };
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !running) return;
+  const point = getCanvasPoint(event);
+  const dialX = micrometer.x + 43;
+  const dialY = micrometer.y - 39.5;
+
+  if (Math.hypot(point.x - dialX, point.y - dialY) > 20) return;
+  if (!allCrystalsCollected()) {
+    statusText.textContent = "MICROMETER LOCKED";
+    return;
+  }
+  if (!isPlayerNearMicrometer()) {
+    statusText.textContent = "MOVE CLOSER TO THE MICROMETER";
+    return;
+  }
+
+  dialDragging = true;
+  previousDialAngle = Math.atan2(point.y - dialY, point.x - dialX);
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const point = getCanvasPoint(event);
+  const dialX = micrometer.x + 43;
+  const dialY = micrometer.y - 39.5;
+  if (!dialDragging) {
+    canvas.style.cursor = Math.hypot(point.x - dialX, point.y - dialY) <= 20
+      ? "grab"
+      : "default";
+    return;
+  }
+
+  const angle = Math.atan2(point.y - dialY, point.x - dialX);
+  let delta = angle - previousDialAngle;
+
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  previousDialAngle = angle;
+  applyMicrometerRotation(delta);
+});
+
+function stopDialDrag(event) {
+  if (!dialDragging) return;
+  dialDragging = false;
+  previousDialAngle = null;
+  if (canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+}
+
+canvas.addEventListener("pointerup", stopDialDrag);
+canvas.addEventListener("pointercancel", stopDialDrag);
 
 instructionsButton.addEventListener("click", () => {
   instructionsPanel.hidden = false;

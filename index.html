@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="G1508: JADE MICROMETER - a neon 2D platform adventure.">
+  <title>G1508: JADE MICROMETER</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="G1508: JADE MICROMETER">
+    <header class="game-header">
+      <div>
+        <p class="eyebrow">G1508 // ARCADE SYSTEM</p>
+        <h1>JADE MICROMETER</h1>
+      </div>
+      <div class="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="statusText">SYSTEM READY</span>
+      </div>
+    </header>
+
+    <section class="canvas-frame">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="2D platform game"></canvas>
+      <div class="scanlines" aria-hidden="true"></div>
+      <div id="startPanel" class="start-panel">
+        <p class="panel-code">MISSION G1508</p>
+        <h2>THE JADE RELAY</h2>
+        <p>Collect all signal crystals and reach the relay gate.</p>
+        <button id="startButton" type="button">START RUN</button>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <div class="control-guide">
+        <span><kbd>A</kbd><kbd>D</kbd> MOVE</span>
+        <span><kbd>W</kbd> / <kbd>SPACE</kbd> JUMP</span>
+        <span><kbd>R</kbd> RESTART</span>
+      </div>
+      <div class="objective">CRYSTALS <strong id="crystalCount">0 / 5</strong></div>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

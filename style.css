@@ -1,0 +1,248 @@
+:root {
+  --jade: #70ffc1;
+  --mint: #b9ffe1;
+  --ink: #061411;
+  --panel: #0a1d18;
+  --line: rgba(112, 255, 193, 0.28);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  overflow-x: hidden;
+  color: var(--mint);
+  background:
+    radial-gradient(circle at 50% 20%, rgba(39, 125, 94, 0.22), transparent 28rem),
+    linear-gradient(135deg, #020907 0%, #071711 100%);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.game-shell {
+  width: min(960px, calc(100vw - 32px));
+  margin: 20px auto;
+}
+
+.game-header,
+.game-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-inline: 1px solid var(--line);
+  background: rgba(5, 21, 16, 0.92);
+}
+
+.game-header {
+  min-height: 82px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow,
+.panel-code {
+  margin: 0 0 3px;
+  color: var(--jade);
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+}
+
+h1 {
+  margin: 0;
+  color: #dcfff1;
+  font-size: clamp(20px, 3vw, 32px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgba(112, 255, 193, 0.24);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jade);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--jade);
+  box-shadow: 0 0 12px var(--jade);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+.canvas-frame {
+  position: relative;
+  overflow: hidden;
+  border-inline: 1px solid var(--line);
+  background: #061310;
+  aspect-ratio: 16 / 9;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+}
+
+.scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.14;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 3px,
+    rgba(173, 255, 218, 0.12) 4px
+  );
+}
+
+.start-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(390px, calc(100% - 40px));
+  padding: 28px;
+  border: 1px solid rgba(112, 255, 193, 0.52);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: rgba(4, 18, 14, 0.94);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(112, 255, 193, 0.05);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.start-panel.hidden {
+  opacity: 0;
+  transform: translate(-50%, -46%);
+  pointer-events: none;
+}
+
+.start-panel h2 {
+  margin: 6px 0 10px;
+  color: #edfff7;
+  font-size: clamp(24px, 5vw, 42px);
+  letter-spacing: 0.04em;
+}
+
+.start-panel p:not(.panel-code) {
+  margin: 0 0 20px;
+  color: #91bbaa;
+  font-size: 14px;
+}
+
+#startButton {
+  min-width: 170px;
+  padding: 12px 18px;
+  border: 1px solid var(--jade);
+  border-radius: 0;
+  color: #061411;
+  background: var(--jade);
+  font: 700 12px Consolas, monospace;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(112, 255, 193, 0.18);
+}
+
+#startButton:hover,
+#startButton:focus-visible {
+  color: var(--jade);
+  background: transparent;
+  outline: none;
+}
+
+.game-footer {
+  min-height: 58px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.control-guide {
+  display: flex;
+  gap: 18px;
+}
+
+.control-guide span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+kbd {
+  min-width: 24px;
+  height: 24px;
+  padding: 4px 6px;
+  border: 1px solid rgba(112, 255, 193, 0.42);
+  border-bottom-width: 3px;
+  color: var(--jade);
+  background: #071b15;
+  text-align: center;
+  line-height: 14px;
+}
+
+.objective strong {
+  margin-left: 7px;
+  color: var(--jade);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 700px) {
+  .game-shell {
+    width: 100%;
+    margin: 0;
+  }
+
+  .game-header,
+  .game-footer {
+    border-inline: 0;
+  }
+
+  .game-header {
+    min-height: 70px;
+  }
+
+  .status {
+    max-width: 110px;
+    text-align: right;
+  }
+
+  .canvas-frame {
+    border-inline: 0;
+  }
+
+  .control-guide {
+    gap: 8px;
+  }
+
+  .control-guide span {
+    font-size: 0;
+  }
+
+  .control-guide kbd {
+    font-size: 10px;
+  }
+}

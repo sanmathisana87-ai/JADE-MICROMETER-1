@@ -216,6 +216,7 @@ function update() {
   player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
 
   for (const platform of platforms) {
+    if (platform.kind === "bridge" && !platform.enabled) continue;
     if (!rectsOverlap(player, platform)) continue;
     if (player.vx > 0 && previousX + player.w <= platform.x) {
       player.x = platform.x - player.w;
@@ -230,6 +231,7 @@ function update() {
   player.grounded = false;
 
   for (const platform of platforms) {
+    if (platform.kind === "bridge" && !platform.enabled) continue;
     const overlapsHorizontally = player.x < platform.x + platform.w &&
       player.x + player.w > platform.x;
     if (!overlapsHorizontally) continue;
@@ -259,24 +261,23 @@ function update() {
         burst(crystal.x, crystal.y, "#70ffc1", 16);
         const collected = crystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + crystals.length;
-        statusText.textContent = collected === crystals.length ? "MICROMETER READY" : "CRYSTAL ACQUIRED";
+        statusText.textContent = collected === crystals.length ? "ALL CRYSTALS FOUND" : "CRYSTAL ACQUIRED";
       }
     }
   }
 
-  const allCollected = allCrystalsCollected();
   const nearMicrometer = isPlayerNearMicrometer();
 
   if (nearMicrometer && !micrometer.activated) {
-    if (!allCollected) {
-      statusText.textContent = "MICROMETER LOCKED";
-    } else if (keys.KeyE) {
+    if (keys.KeyE) {
       applyMicrometerRotation(0.12);
+    } else if (keys.KeyQ) {
+      applyMicrometerRotation(-0.12);
     } else if (micrometer.rotation > 0) {
       const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
-      statusText.textContent = "BRIDGES ALIGNING " + alignment + "%";
+      statusText.textContent = "DIAL " + alignment + "% — TARGET 50%";
     } else {
-      statusText.textContent = "HOLD E OR DRAG DIAL";
+      statusText.textContent = "SET DIAL TO 50% TO ALIGN";
     }
   }
 
@@ -294,13 +295,13 @@ function update() {
   }
 
   if (rectsOverlap(player, gate)) {
-    if (micrometer.activated) {
+    if (micrometer.activated && allCrystalsCollected()) {
       won = true;
       running = false;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
       statusText.textContent = "MISSION COMPLETE";
     } else {
-      statusText.textContent = "ALIGN THE MICROMETER";
+      statusText.textContent = micrometer.activated ? "FIND ALL JADE CRYSTALS" : "ALIGN THE BRIDGES FIRST";
     }
   }
 
@@ -439,7 +440,7 @@ function drawGardenTerraces() {
 
   ctx.strokeStyle = "rgba(185, 255, 225, 0.25)";
   ctx.lineWidth = 2;
-  for (const [left, right] of [[286, 370], [630, 720]]) {
+  for (const [left, right] of [[190, 430], [620, 830]]) {
     for (let y = 500; y < HEIGHT; y += 15) {
       const ripple = Math.sin(frame * 0.035 + y * 0.07) * 5;
       ctx.beginPath();
@@ -450,22 +451,22 @@ function drawGardenTerraces() {
   }
 
   ctx.fillStyle = "rgba(5, 21, 16, 0.28)";
-  ctx.fillRect(285, 489, 86, 7);
-  ctx.fillRect(629, 489, 92, 7);
+  ctx.fillRect(189, 489, 242, 7);
+  ctx.fillRect(619, 489, 212, 7);
 }
 
 function drawGardenPlants() {
   const plants = [
-    [215, 488, 1],
-    [242, 488, 0.8],
-    [520, 488, 1.15],
-    [548, 488, 0.75],
-    [900, 488, 1],
-    [930, 488, 0.82],
-    [280, 420, 0.62],
-    [500, 340, 0.58],
-    [845, 290, 0.6],
-    [405, 205, 0.55]
+    [110, 488, 1],
+    [150, 488, 0.8],
+    [500, 488, 1.15],
+    [555, 488, 0.75],
+    [865, 488, 1],
+    [925, 488, 0.82],
+    [105, 400, 0.62],
+    [520, 340, 0.58],
+    [900, 410, 0.6],
+    [520, 245, 0.55]
   ];
 
   for (const [x, y, scale] of plants) {
@@ -499,6 +500,8 @@ function drawGardenPlants() {
 function drawPlatforms() {
   for (const platform of platforms) {
     if (platform.kind === "bridge") {
+      ctx.save();
+      ctx.globalAlpha = platform.enabled ? 1 : 0.68;
       ctx.fillStyle = "#4a6655";
       ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
       ctx.fillStyle = "#a0a486";
@@ -510,6 +513,12 @@ function drawPlatforms() {
       ctx.fillStyle = "#c3b78b";
       ctx.fillRect(platform.x, platform.y, 4, platform.h);
       ctx.fillRect(platform.x + platform.w - 4, platform.y, 4, platform.h);
+      ctx.strokeStyle = platform.enabled ? "#70ffc1" : "#d6b46e";
+      ctx.lineWidth = 2;
+      ctx.setLineDash(platform.enabled ? [] : [6, 4]);
+      ctx.strokeRect(platform.x + 1, platform.y + 1, platform.w - 2, platform.h - 2);
+      ctx.setLineDash([]);
+      ctx.restore();
     } else {
       ctx.fillStyle = "#40594a";
       ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
@@ -606,9 +615,9 @@ function drawMicrometer() {
   ctx.save();
   ctx.translate(43, -39.5);
   ctx.rotate(micrometer.rotation);
-  ctx.strokeStyle = "#3f634d";
   ctx.lineWidth = 3;
   for (let spoke = 0; spoke < 8; spoke += 1) {
+    ctx.strokeStyle = spoke === 0 ? "#f5e3a4" : "#3f634d";
     const angle = spoke * Math.PI / 4;
     ctx.beginPath();
     ctx.moveTo(Math.cos(angle) * 4, Math.sin(angle) * 4);
@@ -632,15 +641,12 @@ function drawMicrometerPrompt() {
   if (!running) return;
   if (!isPlayerNearMicrometer()) return;
 
-  const allCollected = allCrystalsCollected();
   const progress = micrometer.rotation / micrometer.requiredRotation;
   const prompt = micrometer.activated
-    ? "RELAY ALIGNED"
-    : !allCollected
-      ? "COLLECT ALL CRYSTALS"
-      : micrometer.rotation > 0
-        ? "BRIDGE ALIGNMENT " + Math.floor(progress * 100) + "%"
-        : "HOLD E OR DRAG DIAL";
+    ? "BRIDGES CALIBRATED"
+    : progress < micrometer.alignmentTarget
+      ? "TURN TO 50% ALIGNMENT"
+      : "TURN BACK TO 50%";
 
   ctx.save();
   ctx.font = "bold 11px Consolas, monospace";
@@ -654,11 +660,14 @@ function drawMicrometerPrompt() {
   ctx.strokeRect(promptX, promptY, promptWidth, 25);
   ctx.fillStyle = "#b9ffe1";
   ctx.fillText(prompt, micrometer.x, promptY + 16);
-  if (allCollected && !micrometer.activated) {
+  if (!micrometer.activated) {
     ctx.fillStyle = "rgba(185, 255, 225, 0.22)";
     ctx.fillRect(promptX, promptY + 27, promptWidth, 3);
     ctx.fillStyle = "#70ffc1";
     ctx.fillRect(promptX, promptY + 27, promptWidth * progress, 3);
+    const targetX = promptX + promptWidth * micrometer.alignmentTarget;
+    ctx.fillStyle = "#f5e3a4";
+    ctx.fillRect(targetX - 1, promptY + 24, 3, 9);
   }
   ctx.restore();
 }
@@ -685,7 +694,7 @@ function drawCrystals() {
 }
 
 function drawGate() {
-  const unlocked = micrometer.activated;
+  const unlocked = micrometer.activated && allCrystalsCollected();
   ctx.save();
   ctx.translate(gate.x, gate.y);
   ctx.strokeStyle = unlocked ? "#70ffc1" : "#425e54";
@@ -835,16 +844,12 @@ function getCanvasPoint(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || !running) return;
+  if (event.button !== 0 || !running || micrometer.activated) return;
   const point = getCanvasPoint(event);
   const dialX = micrometer.x + 43;
   const dialY = micrometer.y - 39.5;
 
   if (Math.hypot(point.x - dialX, point.y - dialY) > 20) return;
-  if (!allCrystalsCollected()) {
-    statusText.textContent = "MICROMETER LOCKED";
-    return;
-  }
   if (!isPlayerNearMicrometer()) {
     statusText.textContent = "MOVE CLOSER TO THE MICROMETER";
     return;
@@ -905,5 +910,6 @@ levelCards.forEach((card) => {
   });
 });
 
+updateMechanismPlatforms();
 draw();
 loop();

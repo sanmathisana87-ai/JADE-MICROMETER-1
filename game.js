@@ -90,6 +90,12 @@ const counterweights = [
   { x: 145, y: 488, w: 32, h: 20, triggered: false },
   { x: 925, y: 488, w: 32, h: 20, triggered: false }
 ];
+const level2Counterweights = [
+  { x: 220, y: 488, w: 34, h: 24, phaseOffset: 0, state: "stable", seconds: 0 },
+  { x: 340, y: 488, w: 34, h: 24, phaseOffset: 45, state: "stable", seconds: 0 },
+  { x: 700, y: 488, w: 34, h: 24, phaseOffset: 90, state: "stable", seconds: 0 },
+  { x: 800, y: 488, w: 34, h: 24, phaseOffset: 135, state: "stable", seconds: 0 }
+];
 
 const micrometer = {
   x: 560,
@@ -142,6 +148,11 @@ const windState = {
   warning: false,
   direction: 1,
   progress: 0
+};
+const weightCycle = {
+  duration: 600,
+  warningAt: 300,
+  unstableAt: 480
 };
 
 function rectsOverlap(a, b) {
@@ -206,6 +217,10 @@ function resetGame() {
   counterweights.forEach((weight) => {
     weight.triggered = false;
   });
+  level2Counterweights.forEach((weight) => {
+    weight.state = "stable";
+    weight.seconds = 0;
+  });
   particles.length = 0;
   won = false;
   lost = false;
@@ -220,7 +235,8 @@ function resetGame() {
   statusText.textContent = "RUN ACTIVE";
   crystalCount.textContent = "0 / " + activeCrystals.length;
   tokenCount.textContent = "0 / " + activeTokens.length;
-  weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
+  weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "4 ARMED";
+  updateLevel2Counterweights();
   updateTutorialTip();
 }
 
@@ -318,6 +334,34 @@ function updateWind() {
     }
   }
 
+}
+
+function updateLevel2Counterweights() {
+  if (selectedLevel !== 2) return;
+
+  let warningCount = 0;
+  let unstableCount = 0;
+  for (const weight of level2Counterweights) {
+    const phase = (frame + weight.phaseOffset) % weightCycle.duration;
+    if (phase >= weightCycle.unstableAt) {
+      weight.state = "unstable";
+      weight.seconds = Math.ceil((weightCycle.duration - phase) / 60);
+      unstableCount += 1;
+    } else if (phase >= weightCycle.warningAt) {
+      weight.state = "warning";
+      weight.seconds = Math.ceil((weightCycle.unstableAt - phase) / 60);
+      warningCount += 1;
+    } else {
+      weight.state = "stable";
+      weight.seconds = Math.ceil((weightCycle.warningAt - phase) / 60);
+    }
+  }
+
+  weightStatus.textContent = unstableCount > 0
+    ? unstableCount + " UNSTABLE"
+    : warningCount > 0
+      ? warningCount + " COUNTING DOWN"
+      : level2Counterweights.length + " ARMED";
 }
 
 function updateTutorialTip() {
@@ -486,6 +530,7 @@ function update() {
 
   frame += 1;
   updateWind();
+  updateLevel2Counterweights();
   updateMechanismPlatforms();
   const moveLeft = keys.ArrowLeft || keys.KeyA;
   const moveRight = keys.ArrowRight || keys.KeyD;
@@ -628,6 +673,20 @@ function update() {
         const triggeredCount = counterweights.filter((item) => item.triggered).length;
         weightStatus.textContent = triggeredCount + " / " + counterweights.length + " TRIGGERED";
         burst(weight.x + weight.w / 2, weight.y - weight.h / 2, "#e1b678", 22);
+        break;
+      }
+    }
+  }
+
+  if (selectedLevel === 2 && running) {
+    for (const weight of level2Counterweights) {
+      const hitbox = { x: weight.x, y: weight.y - weight.h, w: weight.w, h: weight.h };
+      if (weight.state === "unstable" && rectsOverlap(player, hitbox)) {
+        lost = true;
+        running = false;
+        lossReason = "COUNTERWEIGHT FALL";
+        statusText.textContent = lossReason;
+        burst(weight.x + weight.w / 2, weight.y - weight.h / 2, "#ff8068", 26);
         break;
       }
     }
@@ -911,6 +970,67 @@ function drawPlatforms() {
 }
 
 function drawCounterweights() {
+  if (selectedLevel === 2) {
+    for (const weight of level2Counterweights) {
+      const top = weight.y - weight.h;
+      const warning = weight.state === "warning";
+      const unstable = weight.state === "unstable";
+      const pulse = Math.sin(frame * 0.24 + weight.phaseOffset) > 0;
+      const stoneColor = unstable
+        ? (pulse ? "#a5453c" : "#70352f")
+        : warning
+          ? (pulse ? "#947445" : "#68553a")
+          : "#586352";
+      const crackColor = unstable ? "#ff856e" : warning ? "#f3d28a" : "#d3bd82";
+
+      ctx.save();
+      ctx.shadowColor = unstable ? "#ff6b62" : warning ? "#e8bd67" : "rgba(5, 21, 16, 0.5)";
+      ctx.shadowBlur = unstable ? 16 : warning ? 10 : 4;
+      ctx.fillStyle = stoneColor;
+      ctx.fillRect(weight.x, top + 5, weight.w, weight.h - 5);
+      ctx.fillStyle = warning || unstable ? crackColor : "#a09d80";
+      ctx.beginPath();
+      ctx.moveTo(weight.x, top + 5);
+      ctx.lineTo(weight.x + 5, top);
+      ctx.lineTo(weight.x + weight.w - 5, top);
+      ctx.lineTo(weight.x + weight.w, top + 5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = crackColor;
+      ctx.lineWidth = unstable ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(weight.x + 16, top + 1);
+      ctx.lineTo(weight.x + 11, top + 8);
+      ctx.lineTo(weight.x + 19, top + 12);
+      ctx.lineTo(weight.x + 14, top + weight.h - 2);
+      ctx.stroke();
+
+      if (warning || unstable) {
+        const label = unstable ? "FALLING" : weight.seconds + "s";
+        ctx.font = "bold 8px Consolas, monospace";
+        const labelWidth = Math.max(30, ctx.measureText(label).width + 8);
+        ctx.fillStyle = unstable ? "#54211e" : "#3d3424";
+        ctx.fillRect(weight.x + weight.w / 2 - labelWidth / 2, top - 16, labelWidth, 13);
+        ctx.strokeStyle = crackColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(weight.x + weight.w / 2 - labelWidth / 2, top - 16, labelWidth, 13);
+        ctx.fillStyle = "#fff2d5";
+        ctx.textAlign = "center";
+        ctx.fillText(label, weight.x + weight.w / 2, top - 7);
+
+        ctx.strokeStyle = unstable
+          ? "rgba(255, 105, 87, 0.55)"
+          : "rgba(243, 210, 138, 0.38)";
+        ctx.beginPath();
+        ctx.arc(weight.x + weight.w / 2, top + weight.h / 2, 25 + (warning ? (weight.seconds % 2) * 2 : 4), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
   if (selectedLevel !== 1) return;
 
   for (const weight of counterweights) {
@@ -1553,7 +1673,7 @@ levelCards.forEach((card) => {
     });
     crystalCount.textContent = "0 / " + activeCrystals.length;
     tokenCount.textContent = "0 / " + activeTokens.length;
-    weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
+    weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "4 ARMED";
     statusText.textContent = "LEVEL " + card.dataset.level + " READY";
   });
 });

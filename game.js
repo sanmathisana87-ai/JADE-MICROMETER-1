@@ -14,6 +14,7 @@ const statusText = document.getElementById("statusText");
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const keys = {};
+let jumpPressed = false;
 
 const player = {
   x: 64,
@@ -127,31 +128,47 @@ function update() {
     player.vx *= 0.76;
   }
 
-  if ((keys.ArrowUp || keys.KeyW || keys.Space) && player.grounded) {
+  if (jumpPressed && player.grounded) {
     player.vy = -player.jumpForce;
     player.grounded = false;
   }
+  jumpPressed = false;
 
   player.vy += 0.58;
   player.vy = Math.min(player.vy, 14);
 
+  const previousX = player.x;
   player.x += player.vx;
   player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
 
+  for (const platform of platforms) {
+    if (!rectsOverlap(player, platform)) continue;
+    if (player.vx > 0 && previousX + player.w <= platform.x) {
+      player.x = platform.x - player.w;
+    } else if (player.vx < 0 && previousX >= platform.x + platform.w) {
+      player.x = platform.x + platform.w;
+    }
+    player.vx = 0;
+  }
+
+  const previousY = player.y;
   player.y += player.vy;
   player.grounded = false;
 
   for (const platform of platforms) {
-    if (rectsOverlap(player, platform)) {
-      const previousBottom = player.y - player.vy + player.h;
-      if (player.vy >= 0 && previousBottom <= platform.y + 8) {
-        player.y = platform.y - player.h;
-        player.vy = 0;
-        player.grounded = true;
-      } else if (player.vy < 0 && player.y < platform.y + platform.h) {
-        player.y = platform.y + platform.h;
-        player.vy = 0;
-      }
+    const overlapsHorizontally = player.x < platform.x + platform.w &&
+      player.x + player.w > platform.x;
+    if (!overlapsHorizontally) continue;
+
+    if (player.vy >= 0 && previousY + player.h <= platform.y &&
+        player.y + player.h >= platform.y) {
+      player.y = platform.y - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    } else if (player.vy < 0 && previousY >= platform.y + platform.h &&
+        player.y <= platform.y + platform.h) {
+      player.y = platform.y + platform.h;
+      player.vy = 0;
     }
   }
 
@@ -454,17 +471,48 @@ function drawPlayer() {
   ctx.translate(player.x + player.w / 2, player.y);
   ctx.scale(player.facing, 1);
   ctx.translate(-player.w / 2, 0);
-  ctx.fillStyle = "#baffdd";
+  ctx.shadowColor = "rgba(5, 21, 16, 0.45)";
+  ctx.shadowBlur = 5;
+  ctx.fillStyle = "#17372d";
+  ctx.fillRect(4, 35, 11, 7);
+  ctx.fillRect(19, 35, 11, 7);
+
   ctx.shadowColor = "#70ffc1";
   ctx.shadowBlur = 12;
-  ctx.fillRect(6, 0, 20, 8);
-  ctx.fillStyle = "#8de1bd";
-  ctx.fillRect(4, 8, 24, 24);
-  ctx.fillStyle = "#061411";
-  ctx.fillRect(20, 13, 4, 4);
-  ctx.fillStyle = "#70ffc1";
-  ctx.fillRect(0, 32, 10, 10);
-  ctx.fillRect(22, 32, 10, 10);
+  ctx.fillStyle = "#3e8767";
+  ctx.beginPath();
+  ctx.moveTo(8, 17);
+  ctx.lineTo(24, 17);
+  ctx.lineTo(29, 36);
+  ctx.lineTo(3, 36);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#c3a66d";
+  ctx.fillRect(8, 17, 16, 3);
+  ctx.fillRect(14, 21, 4, 14);
+
+  ctx.fillStyle = "#e2bf91";
+  ctx.fillRect(10, 5, 13, 13);
+  ctx.fillStyle = "#18372d";
+  ctx.fillRect(20, 9, 3, 3);
+
+  ctx.fillStyle = "#b9e4c8";
+  ctx.beginPath();
+  ctx.moveTo(5, 7);
+  ctx.lineTo(11, 0);
+  ctx.lineTo(24, 0);
+  ctx.lineTo(29, 7);
+  ctx.lineTo(25, 10);
+  ctx.lineTo(9, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#d7b76d";
+  ctx.fillRect(10, 8, 15, 3);
+
+  ctx.fillStyle = "#d9b97a";
+  ctx.fillRect(1, 21, 7, 11);
+  ctx.fillRect(24, 21, 7, 11);
   ctx.restore();
 }
 
@@ -511,6 +559,9 @@ function loop() {
 window.addEventListener("keydown", (event) => {
   const controlledKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW", "KeyR"];
   if (controlledKeys.includes(event.code)) event.preventDefault();
+  if (!event.repeat && ["ArrowUp", "Space", "KeyW"].includes(event.code)) {
+    jumpPressed = true;
+  }
   keys[event.code] = true;
 
   if (event.code === "KeyR") {

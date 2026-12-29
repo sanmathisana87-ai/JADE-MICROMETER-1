@@ -766,6 +766,7 @@ function update() {
     lossReason = "TIME EXPIRED";
     statusText.textContent = lossReason;
     updateHud();
+    showEndScreen();
     return;
   }
   const previousPlayerX = player.x;
@@ -1005,6 +1006,7 @@ function update() {
   }
   updateTutorialTip();
   if (frame % 6 === 0 || !running) updateHud();
+  if (won || lost) showEndScreen();
 }
 
 function drawBackground() {
@@ -1787,22 +1789,6 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-function drawOverlay() {
-  if (lost || won) {
-    ctx.fillStyle = "rgba(2, 10, 8, 0.72)";
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.textAlign = "center";
-    ctx.fillStyle = won ? "#70ffc1" : "#ff9aa4";
-    ctx.font = "700 42px Consolas, monospace";
-    ctx.fillText(won ? "MISSION COMPLETE" : lossReason, WIDTH / 2, HEIGHT / 2 - 12);
-    ctx.fillStyle = "#caffea";
-    ctx.font = "14px Consolas, monospace";
-    ctx.fillText("SCORE " + String(score).padStart(6, "0") +
-      (won ? "  ·  +" + completionBonus + " BONUS" : ""), WIDTH / 2, HEIGHT / 2 + 18);
-    ctx.fillText("PRESS R TO RUN AGAIN", WIDTH / 2, HEIGHT / 2 + 44);
-  }
-}
-
 function draw() {
   drawBackground();
   drawPlatforms();
@@ -1817,7 +1803,6 @@ function draw() {
   drawMarbles();
   drawMicrometerPrompt();
   drawParticles();
-  drawOverlay();
 }
 
 function loop() {
@@ -1858,6 +1843,15 @@ window.addEventListener("keyup", (event) => {
 });
 
 startButton.addEventListener("click", resetGame);
+restartLevelButton.addEventListener("click", resetGame);
+nextLevelButton.addEventListener("click", () => {
+  if (selectedLevel >= 3) return;
+  selectedLevel += 1;
+  levelCards.forEach((card) => {
+    card.classList.toggle("active", Number(card.dataset.level) === selectedLevel);
+  });
+  resetGame();
+});
 
 function getCanvasPoint(event) {
   const bounds = canvas.getBoundingClientRect();
@@ -1960,6 +1954,9 @@ levelCards.forEach((card) => {
     levelCards.forEach((item) => item.classList.remove("active"));
     card.classList.add("active");
     selectedLevel = Number(card.dataset.level);
+    activeAssemblies = selectedLevel === 1
+      ? [micrometer]
+      : [micrometer, secondMicrometer];
     activeCrystals = selectedLevel === 1
       ? [crystals[0], crystals[2], crystals[4]]
       : crystals;

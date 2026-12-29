@@ -371,7 +371,7 @@ function update() {
         burst(crystal.x, crystal.y, "#70ffc1", 16);
         const collected = activeCrystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + activeCrystals.length;
-        statusText.textContent = collected === crystals.length ? "ALL CRYSTALS FOUND" : "CRYSTAL ACQUIRED";
+        statusText.textContent = collected === activeCrystals.length ? "ALL CRYSTALS FOUND" : "CRYSTAL ACQUIRED";
       }
     }
   }

@@ -33,14 +33,14 @@ const player = {
 
 const platforms = [
   { x: 0, y: 488, w: 286, h: 52 },
-  { x: 286, y: 488, w: 84, h: 12, kind: "bridge" },
+  { x: 250, y: 488, w: 120, h: 12, kind: "bridge", restX: 250, restWidth: 120, alignedX: 286, alignedWidth: 84 },
   { x: 370, y: 488, w: 260, h: 52 },
-  { x: 630, y: 488, w: 90, h: 12, kind: "bridge" },
+  { x: 600, y: 488, w: 120, h: 12, kind: "bridge", restX: 600, restWidth: 120, alignedX: 630, alignedWidth: 90 },
   { x: 720, y: 488, w: 240, h: 52 },
   { x: 0, y: 370, w: 190, h: 22 },
   { x: 250, y: 420, w: 150, h: 22 },
   { x: 455, y: 340, w: 170, h: 22 },
-  { x: 690, y: 410, w: 150, h: 22 },
+  { x: 690, y: 410, w: 150, h: 22, kind: "lift", restX: 690, restY: 410, alignedX: 666, alignedY: 382 },
   { x: 790, y: 290, w: 170, h: 22 },
   { x: 130, y: 250, w: 155, h: 22 },
   { x: 360, y: 205, w: 150, h: 22 }
@@ -156,7 +156,21 @@ function applyMicrometerRotation(amount) {
     statusText.textContent = "RELAY ALIGNED";
     burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
   } else {
-    statusText.textContent = "TURNING JADE SCREW";
+    const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
+    statusText.textContent = "BRIDGES ALIGNING " + alignment + "%";
+  }
+}
+
+function updateMechanismPlatforms() {
+  const progress = micrometer.rotation / micrometer.requiredRotation;
+  for (const platform of platforms) {
+    if (platform.kind === "bridge") {
+      platform.x = platform.restX + (platform.alignedX - platform.restX) * progress;
+      platform.w = platform.restWidth + (platform.alignedWidth - platform.restWidth) * progress;
+    } else if (platform.kind === "lift") {
+      platform.x = platform.restX + (platform.alignedX - platform.restX) * progress;
+      platform.y = platform.restY + (platform.alignedY - platform.restY) * progress;
+    }
   }
 }
 
@@ -164,6 +178,7 @@ function update() {
   if (!running) return;
 
   frame += 1;
+  updateMechanismPlatforms();
   const moveLeft = keys.ArrowLeft || keys.KeyA;
   const moveRight = keys.ArrowRight || keys.KeyD;
 
@@ -247,6 +262,9 @@ function update() {
       statusText.textContent = "MICROMETER LOCKED";
     } else if (keys.KeyE) {
       applyMicrometerRotation(0.12);
+    } else if (micrometer.rotation > 0) {
+      const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
+      statusText.textContent = "BRIDGES ALIGNING " + alignment + "%";
     } else {
       statusText.textContent = "HOLD E OR DRAG DIAL";
     }
@@ -495,6 +513,14 @@ function drawPlatforms() {
       for (let x = platform.x + 36; x < platform.x + platform.w; x += 54) {
         ctx.fillRect(x, platform.y + 1, 2, Math.min(6, platform.h - 1));
       }
+      if (platform.kind === "lift") {
+        ctx.fillStyle = "#c3a66d";
+        ctx.fillRect(platform.x + 8, platform.y + 8, 7, platform.h - 8);
+        ctx.fillRect(platform.x + platform.w - 15, platform.y + 8, 7, platform.h - 8);
+        ctx.fillStyle = "#b9ffe1";
+        ctx.fillRect(platform.x + 8, platform.y + 7, 7, 2);
+        ctx.fillRect(platform.x + platform.w - 15, platform.y + 7, 7, 2);
+      }
     }
   }
 }
@@ -597,14 +623,14 @@ function drawMicrometerPrompt() {
   if (!isPlayerNearMicrometer()) return;
 
   const allCollected = allCrystalsCollected();
+  const progress = micrometer.rotation / micrometer.requiredRotation;
   const prompt = micrometer.activated
     ? "RELAY ALIGNED"
     : !allCollected
       ? "COLLECT ALL CRYSTALS"
-      : keys.KeyE
-        ? "TURNING SCREW"
+      : micrometer.rotation > 0
+        ? "BRIDGE ALIGNMENT " + Math.floor(progress * 100) + "%"
         : "HOLD E OR DRAG DIAL";
-  const progress = micrometer.rotation / micrometer.requiredRotation;
 
   ctx.save();
   ctx.font = "bold 11px Consolas, monospace";

@@ -1018,7 +1018,7 @@ function drawCrystals() {
 }
 
 function drawGate() {
-  const unlocked = micrometer.activated && allCrystalsCollected();
+  const unlocked = allAssembliesCalibrated() && allCrystalsCollected();
   ctx.save();
   ctx.translate(gate.x, gate.y);
   ctx.strokeStyle = unlocked ? "#70ffc1" : "#425e54";
@@ -1143,7 +1143,7 @@ function loop() {
 }
 
 window.addEventListener("keydown", (event) => {
-  const controlledKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW", "KeyR"];
+  const controlledKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW", "KeyR", "Tab"];
   if (controlledKeys.includes(event.code)) event.preventDefault();
   if (!event.repeat && ["ArrowUp", "Space", "KeyW"].includes(event.code)) {
     jumpPressed = true;
@@ -1156,7 +1156,16 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "Digit1" || event.code === "Digit2") {
     selectedNodeIndex = Number(event.code.slice(-1)) - 1;
     if (running) {
-      statusText.textContent = "SELECTED " + micrometer.nodes[selectedNodeIndex].label + " NODE";
+        const assembly = activeAssemblies[selectedAssemblyIndex];
+        statusText.textContent = "SELECTED " + assembly.label + " / " +
+          assembly.nodes[selectedNodeIndex].label + " NODE";
+      }
+    }
+    if (event.code === "Tab" && running && !dialDragging) {
+      event.preventDefault();
+      selectedAssemblyIndex = (selectedAssemblyIndex + 1) % activeAssemblies.length;
+      const assembly = activeAssemblies[selectedAssemblyIndex];
+      statusText.textContent = "SELECTED ASSEMBLY " + assembly.label;
     }
   }
 });
@@ -1176,29 +1185,37 @@ function getCanvasPoint(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || !running || micrometer.activated) return;
+  if (event.button !== 0 || !running || allAssembliesCalibrated()) return;
   const point = getCanvasPoint(event);
-  const nodeIndex = micrometer.nodes.findIndex((node) => {
-    const dialX = micrometer.x + node.offsetX;
-    const dialY = micrometer.y - 39;
-    return Math.hypot(point.x - dialX, point.y - dialY) <= 19;
-  });
-  if (nodeIndex < 0) return;
-  if (!isPlayerNearMicrometer()) {
+  let selectedDial = null;
+  activeAssemblies.some((assembly, assemblyIndex) => assembly.nodes.some((node, nodeIndex) => {
+    const dialX = assembly.x + node.offsetX;
+    const dialY = assembly.y - 42;
+    if (Math.hypot(point.x - dialX, point.y - dialY) <= 19) {
+      selectedDial = { assemblyIndex, nodeIndex };
+      return true;
+    }
+    return false;
+  }));
+  if (!selectedDial) return;
+
+  const assembly = activeAssemblies[selectedDial.assemblyIndex];
+  if (!isPlayerNearMicrometer(assembly)) {
     statusText.textContent = "MOVE CLOSER TO THE MICROMETER";
     return;
   }
 
-  selectedNodeIndex = nodeIndex;
-  const node = micrometer.nodes[nodeIndex];
+  selectedAssemblyIndex = selectedDial.assemblyIndex;
+  selectedNodeIndex = selectedDial.nodeIndex;
+  const node = assembly.nodes[selectedNodeIndex];
   if (node.locked) {
     statusText.textContent = node.label + " NODE ALREADY CALIBRATED";
     return;
   }
   dialDragging = true;
   previousDialAngle = Math.atan2(
-    point.y - (micrometer.y - 39),
-    point.x - (micrometer.x + node.offsetX)
+    point.y - (assembly.y - 42),
+    point.x - (assembly.x + node.offsetX)
   );
   canvas.setPointerCapture(event.pointerId);
   event.preventDefault();
@@ -1207,11 +1224,13 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("pointermove", (event) => {
   const point = getCanvasPoint(event);
   if (!dialDragging) {
-    const overDial = micrometer.nodes.some((node) =>
-      Math.hypot(
-        point.x - (micrometer.x + node.offsetX),
-        point.y - (micrometer.y - 39)
-      ) <= 19
+    const overDial = activeAssemblies.some((assembly) =>
+      assembly.nodes.some((node) =>
+        Math.hypot(
+          point.x - (assembly.x + node.offsetX),
+          point.y - (assembly.y - 42)
+        ) <= 19
+      )
     );
     canvas.style.cursor = overDial
       ? "grab"
@@ -1219,10 +1238,11 @@ canvas.addEventListener("pointermove", (event) => {
     return;
   }
 
-  const node = micrometer.nodes[selectedNodeIndex];
+  const assembly = activeAssemblies[selectedAssemblyIndex];
+  const node = assembly.nodes[selectedNodeIndex];
   const angle = Math.atan2(
-    point.y - (micrometer.y - 39),
-    point.x - (micrometer.x + node.offsetX)
+    point.y - (assembly.y - 42),
+    point.x - (assembly.x + node.offsetX)
   );
   let delta = angle - previousDialAngle;
 

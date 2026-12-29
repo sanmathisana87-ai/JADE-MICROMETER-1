@@ -114,6 +114,23 @@ canvas {
   );
 }
 
+.tutorial-tip {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  width: min(330px, calc(100% - 28px));
+  padding: 11px 13px;
+  border: 1px solid rgba(112, 255, 193, 0.6);
+  color: #d8ffed;
+  background: rgba(4, 18, 14, 0.91);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.28);
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
 .start-panel {
   position: absolute;
   top: 50%;

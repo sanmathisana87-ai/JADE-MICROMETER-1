@@ -6,6 +6,7 @@ const startPanel = document.getElementById("startPanel");
 const startButton = document.getElementById("startButton");
 const instructionsButton = document.getElementById("instructionsButton");
 const instructionsPanel = document.getElementById("instructionsPanel");
+const tutorialTip = document.getElementById("tutorialTip");
 const closeInstructions = document.getElementById("closeInstructions");
 const levelCards = document.querySelectorAll(".level-card");
 const crystalCount = document.getElementById("crystalCount");
@@ -134,6 +135,7 @@ function resetGame() {
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
   crystalCount.textContent = "0 / " + activeCrystals.length;
+  updateTutorialTip();
 }
 
 function burst(x, y, color, amount = 12) {
@@ -162,6 +164,27 @@ function isPlayerNearMicrometer() {
 
 function allCrystalsCollected() {
   return activeCrystals.every((crystal) => crystal.collected);
+}
+
+function updateTutorialTip() {
+  if (!running || selectedLevel !== 1) {
+    tutorialTip.hidden = true;
+    return;
+  }
+
+  let message;
+  if (!micrometer.nodes[0].locked) {
+    message = "STEP 1/4 · WEST NODE: Press 1, then hold E/Q or drag its dial. Stop at the gold 50% tick to lock the west bridge.";
+  } else if (!micrometer.nodes[1].locked) {
+    message = "STEP 2/4 · EAST NODE: Press 2 and turn its screw-thimble to the gold 50% tick. Each node aligns one bridge.";
+  } else if (!allCrystalsCollected()) {
+    message = "STEP 3/4 · CROSS SAFELY: Watch each rolling marble, wait for it to pass, then jump over with W/SPACE. Collect all three crystals.";
+  } else {
+    message = "STEP 4/4 · RELAY: All crystals secured. Cross to the east terrace and enter the glowing gate.";
+  }
+
+  tutorialTip.textContent = message;
+  tutorialTip.hidden = false;
 }
 
 function applyMicrometerRotation(amount, nodeIndex = selectedNodeIndex) {
@@ -434,6 +457,7 @@ function update() {
     particle.life -= 1;
     if (particle.life <= 0) particles.splice(i, 1);
   }
+  updateTutorialTip();
 }
 
 function drawBackground() {

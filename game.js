@@ -162,12 +162,70 @@ function rectsOverlap(a, b) {
     a.y + a.h > b.y;
 }
 
+function segmentIntersectsAabb(x0, y0, x1, y1, left, top, right, bottom) {
+  let entry = 0;
+  let exit = 1;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const axes = [
+    [x0, dx, left, right],
+    [y0, dy, top, bottom]
+  ];
+
+  for (const [origin, delta, min, max] of axes) {
+    if (Math.abs(delta) < 0.000001) {
+      if (origin < min || origin > max) return false;
+      continue;
+    }
+
+    let first = (min - origin) / delta;
+    let second = (max - origin) / delta;
+    if (first > second) [first, second] = [second, first];
+    entry = Math.max(entry, first);
+    exit = Math.min(exit, second);
+    if (entry > exit) return false;
+  }
+
+  return exit >= 0 && entry <= 1;
+}
+
 function circleHitsRect(circle, rect) {
   const nearestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
   const nearestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
   const dx = circle.x - nearestX;
   const dy = circle.y - nearestY;
   return dx * dx + dy * dy < circle.radius * circle.radius;
+}
+
+function sweptCircleHitsPlayer(circle, previousPlayerX, previousPlayerY) {
+  const radius = circle.radius;
+  return segmentIntersectsAabb(
+    circle.previousX - previousPlayerX,
+    circle.previousY - previousPlayerY,
+    circle.x - player.x,
+    circle.y - player.y,
+    -radius,
+    -radius,
+    player.w + radius,
+    player.h + radius
+  );
+}
+
+function sweptRectsOverlap(moving, previousX, previousY, target, targetPreviousX, targetPreviousY) {
+  const startX = previousX - targetPreviousX;
+  const startY = previousY - targetPreviousY;
+  const endX = moving.x - target.x;
+  const endY = moving.y - target.y;
+  return segmentIntersectsAabb(
+    startX,
+    startY,
+    endX,
+    endY,
+    -moving.w,
+    -moving.h,
+    target.w,
+    target.h
+  );
 }
 
 function resetGame() {
@@ -503,6 +561,8 @@ function spawnBridgeMarbles() {
         bridgeIndex,
         x: bridge.x + radius + 14,
         y: bridge.y - radius,
+        previousX: bridge.x + radius + 14,
+        previousY: bridge.y - radius,
         radius,
         vx: speed,
         vy: 0,
@@ -515,6 +575,8 @@ function spawnBridgeMarbles() {
         bridgeIndex,
         x: bridge.x + bridge.w - radius - 14,
         y: bridge.y - radius,
+        previousX: bridge.x + bridge.w - radius - 14,
+        previousY: bridge.y - radius,
         radius,
         vx: -speed * 0.82,
         vy: 0,
@@ -530,6 +592,8 @@ function updateMarbles() {
     const minX = bridge.x + marble.radius;
     const maxX = bridge.x + bridge.w - marble.radius;
 
+    marble.previousX = marble.x;
+    marble.previousY = marble.y;
     marble.vy = Math.min(marble.vy + 0.42, 8);
     marble.y += marble.vy;
     if (marble.y + marble.radius >= bridge.y) {
@@ -574,6 +638,8 @@ function update() {
   if (!running) return;
 
   frame += 1;
+  const previousPlayerX = player.x;
+  const previousPlayerY = player.y;
   updateWind();
   updateLevel2Counterweights();
   updateMechanismPlatforms();
@@ -611,16 +677,21 @@ function update() {
 
   for (const platform of platforms) {
     if (platform.kind === "bridge" && !platform.enabled) continue;
-    if (!rectsOverlap(player, platform)) continue;
-    if (player.vx > 0 && previousX + player.w <= platform.x) {
+    const overlapsVertically = player.y < platform.y + platform.h &&
+      player.y + player.h > platform.y;
+    if (!overlapsVertically) continue;
+
+    if (player.vx > 0 && previousX + player.w <= platform.x &&
+        player.x + player.w > platform.x) {
       player.x = platform.x - player.w;
-    } else if (player.vx < 0 && previousX >= platform.x + platform.w) {
+      player.vx = 0;
+    } else if (player.vx < 0 && previousX >= platform.x + platform.w &&
+        player.x < platform.x + platform.w) {
       player.x = platform.x + platform.w;
+      player.vx = 0;
     }
-    player.vx = 0;
   }
 
-  const previousY = player.y;
   player.y += player.vy;
   player.grounded = false;
 
@@ -630,18 +701,20 @@ function update() {
       player.x + player.w > platform.x;
     if (!overlapsHorizontally) continue;
 
-    if (player.vy >= 0 && previousY + player.h <= platform.y &&
+    if (player.vy >= 0 && previousPlayerY + player.h <= platform.y &&
         player.y + player.h >= platform.y) {
       player.y = platform.y - player.h;
       player.vy = 0;
       player.grounded = true;
-    } else if (player.vy < 0 && previousY >= platform.y + platform.h &&
+    } else if (player.vy < 0 && previousPlayerY >= platform.y + platform.h &&
         player.y <= platform.y + platform.h) {
       player.y = platform.y + platform.h;
       player.vy = 0;
     }
   }
 
+  const previousEnemyX = enemy.x;
+  const previousEnemyY = enemy.y;
   if (selectedLevel > 1) {
     enemy.x += enemy.vx;
     if (enemy.x <= enemy.minX || enemy.x >= enemy.maxX) {
@@ -651,10 +724,10 @@ function update() {
 
   for (const crystal of activeCrystals) {
     if (!crystal.collected) {
-      const hitbox = { x: crystal.x - 12, y: crystal.y - 16, w: 24, h: 32 };
-      if (rectsOverlap(player, hitbox)) {
+      const bob = Math.sin(frame * 0.06 + crystal.phase) * 5;
+      if (circleHitsRect({ x: crystal.x, y: crystal.y + bob, radius: 12 }, player)) {
         crystal.collected = true;
-        burst(crystal.x, crystal.y, "#70ffc1", 16);
+        burst(crystal.x, crystal.y + bob, "#70ffc1", 16);
         const collected = activeCrystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + activeCrystals.length;
         statusText.textContent = collected === activeCrystals.length ? "ALL CRYSTALS FOUND" : "CRYSTAL ACQUIRED";
@@ -664,11 +737,11 @@ function update() {
 
   for (const token of activeTokens) {
     if (token.collected) continue;
-    const tokenHitbox = { x: token.x - 10, y: token.y - 13, w: 20, h: 26 };
-    if (rectsOverlap(player, tokenHitbox)) {
+    const bob = Math.sin(frame * 0.055 + token.phase) * 4;
+    if (circleHitsRect({ x: token.x, y: token.y + bob, radius: 10 }, player)) {
       token.collected = true;
       token.vx = 0;
-      burst(token.x, token.y, "#f3d990", 12);
+      burst(token.x, token.y + bob, "#f3d990", 12);
       const collectedTokens = activeTokens.filter((item) => item.collected).length;
       tokenCount.textContent = collectedTokens + " / " + activeTokens.length;
       statusText.textContent = collectedTokens === activeTokens.length
@@ -699,7 +772,10 @@ function update() {
 
   if (allAssembliesCalibrated()) {
     updateMarbles();
-    if (marbles.some((marble) => circleHitsRect(marble, player))) {
+    if (marbles.some((marble) =>
+      circleHitsRect(marble, player) ||
+      sweptCircleHitsPlayer(marble, previousPlayerX, previousPlayerY)
+    )) {
       lost = true;
       running = false;
       lossReason = "MARBLE IMPACT";
@@ -711,7 +787,10 @@ function update() {
   if (selectedLevel === 1 && running) {
     for (const weight of counterweights) {
       const hitbox = { x: weight.x, y: weight.y - weight.h, w: weight.w, h: weight.h };
-      if (!weight.triggered && rectsOverlap(player, hitbox)) {
+      if (!weight.triggered && (
+        rectsOverlap(player, hitbox) ||
+        sweptRectsOverlap(player, previousPlayerX, previousPlayerY, hitbox, hitbox.x, hitbox.y)
+      )) {
         weight.triggered = true;
         lost = true;
         running = false;
@@ -731,7 +810,9 @@ function update() {
       const linkedAssembly = activeAssemblies[weight.assemblyIndex];
       const playerAtLinkedNode = isPlayerNearMicrometer(linkedAssembly, weight.nodeIndex);
       if (weight.state === "unstable" &&
-          (rectsOverlap(player, hitbox) || playerAtLinkedNode)) {
+          (rectsOverlap(player, hitbox) ||
+            sweptRectsOverlap(player, previousPlayerX, previousPlayerY, hitbox, hitbox.x, hitbox.y) ||
+            playerAtLinkedNode)) {
         lost = true;
         running = false;
         lossReason = "NODE SHOCKWAVE";
@@ -742,7 +823,10 @@ function update() {
     }
   }
 
-  if (selectedLevel > 1 && rectsOverlap(player, enemy)) {
+  if (selectedLevel > 1 && (
+    rectsOverlap(player, enemy) ||
+    sweptRectsOverlap(player, previousPlayerX, previousPlayerY, enemy, previousEnemyX, previousEnemyY)
+  )) {
     lost = true;
     running = false;
     lossReason = "SIGNAL LOST";

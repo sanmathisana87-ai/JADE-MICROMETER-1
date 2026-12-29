@@ -33,9 +33,9 @@ const player = {
 
 const platforms = [
   { x: 0, y: 488, w: 190, h: 52 },
-  { x: 130, y: 488, w: 300, h: 12, kind: "bridge", alignedX: 190, alignedWidth: 240 },
+  { x: 130, y: 488, w: 300, h: 12, kind: "bridge", nodeIndex: 0, alignedX: 190, alignedWidth: 240 },
   { x: 430, y: 488, w: 190, h: 52 },
-  { x: 560, y: 488, w: 270, h: 12, kind: "bridge", alignedX: 620, alignedWidth: 210 },
+  { x: 560, y: 488, w: 270, h: 12, kind: "bridge", nodeIndex: 1, alignedX: 620, alignedWidth: 210 },
   { x: 830, y: 488, w: 130, h: 52 },
   { x: 0, y: 400, w: 130, h: 22 },
   { x: 48, y: 300, w: 86, h: 22 },
@@ -53,18 +53,23 @@ const crystals = [
   { x: 875, y: 365, collected: false, phase: 3.6 },
   { x: 900, y: 260, collected: false, phase: 4.8 }
 ];
+let activeCrystals = crystals;
 
 const marbles = [];
 
 const micrometer = {
   x: 560,
   y: 340,
-  rotation: 0,
   requiredRotation: Math.PI * 4,
   alignmentTarget: 0.5,
   alignmentTolerance: 0.015,
+  nodes: [
+    { label: "WEST", offsetX: -27, rotation: 0, locked: false },
+    { label: "EAST", offsetX: 27, rotation: 0, locked: false }
+  ],
   activated: false
 };
+let selectedNodeIndex = 0;
 
 const enemy = {
   x: 850,
@@ -113,7 +118,14 @@ function resetGame() {
   crystals.forEach((crystal) => {
     crystal.collected = false;
   });
-  micrometer.rotation = 0;
+  activeCrystals = selectedLevel === 1
+    ? [crystals[0], crystals[2], crystals[4]]
+    : crystals;
+  micrometer.nodes.forEach((node) => {
+    node.rotation = 0;
+    node.locked = false;
+  });
+  selectedNodeIndex = 0;
   micrometer.activated = false;
   marbles.length = 0;
   particles.length = 0;
@@ -122,7 +134,7 @@ function resetGame() {
   running = true;
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
-  crystalCount.textContent = "0 / " + crystals.length;
+  crystalCount.textContent = "0 / " + activeCrystals.length;
 }
 
 function burst(x, y, color, amount = 12) {
@@ -150,47 +162,55 @@ function isPlayerNearMicrometer() {
 }
 
 function allCrystalsCollected() {
-  return crystals.every((crystal) => crystal.collected);
+  return activeCrystals.every((crystal) => crystal.collected);
 }
 
-function applyMicrometerRotation(amount) {
-  if (!running || micrometer.activated || !isPlayerNearMicrometer() || amount === 0) {
+function applyMicrometerRotation(amount, nodeIndex = selectedNodeIndex) {
+  const node = micrometer.nodes[nodeIndex];
+  if (!running || !isPlayerNearMicrometer() || !node || node.locked || amount === 0) {
     return;
   }
 
-  micrometer.rotation = Math.max(
+  node.rotation = Math.max(
     0,
-    Math.min(micrometer.requiredRotation, micrometer.rotation + amount)
+    Math.min(micrometer.requiredRotation, node.rotation + amount)
   );
 
-  const progress = micrometer.rotation / micrometer.requiredRotation;
+  const progress = node.rotation / micrometer.requiredRotation;
   if (Math.abs(progress - micrometer.alignmentTarget) <= micrometer.alignmentTolerance) {
-    micrometer.rotation = micrometer.requiredRotation * micrometer.alignmentTarget;
-    micrometer.activated = true;
-    statusText.textContent = "BRIDGES CALIBRATED";
+    node.rotation = micrometer.requiredRotation * micrometer.alignmentTarget;
+    node.locked = true;
     updateMechanismPlatforms();
-    spawnBridgeMarbles();
-    burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
+    const newlyActivated = !micrometer.activated && micrometer.nodes.every((item) => item.locked);
+    micrometer.activated = micrometer.nodes.every((item) => item.locked);
+    statusText.textContent = node.label + " BRIDGE CALIBRATED";
+    burst(micrometer.x + node.offsetX, micrometer.y - 39, "#70ffc1", 18);
+    if (newlyActivated) {
+      statusText.textContent = "BOTH BRIDGES CALIBRATED";
+      spawnBridgeMarbles();
+      burst(micrometer.x, micrometer.y - 40, "#70ffc1", 32);
+    }
   } else {
-    const alignment = Math.floor(micrometer.rotation / micrometer.requiredRotation * 100);
-    statusText.textContent = "DIAL " + alignment + "% — TARGET 50%";
+    const alignment = Math.floor(node.rotation / micrometer.requiredRotation * 100);
+    statusText.textContent = node.label + " NODE " + alignment + "% — TARGET 50%";
   }
 }
 
 function updateMechanismPlatforms() {
-  const progress = micrometer.rotation / micrometer.requiredRotation;
-  const bridgeOffset = (progress - micrometer.alignmentTarget) * 120;
-  const liftProgress = Math.max(
-    0,
-    1 - Math.abs(progress - micrometer.alignmentTarget) / micrometer.alignmentTarget
-  );
-
   for (const platform of platforms) {
     if (platform.kind === "bridge") {
+      const node = micrometer.nodes[platform.nodeIndex];
+      const progress = node.rotation / micrometer.requiredRotation;
+      const bridgeOffset = (progress - micrometer.alignmentTarget) * 120;
       platform.x = platform.alignedX + bridgeOffset;
       platform.w = platform.alignedWidth - bridgeOffset;
-      platform.enabled = micrometer.activated;
+      platform.enabled = node.locked;
     } else if (platform.kind === "lift") {
+      const progress = micrometer.nodes[1].rotation / micrometer.requiredRotation;
+      const liftProgress = Math.max(
+        0,
+        1 - Math.abs(progress - micrometer.alignmentTarget) / micrometer.alignmentTarget
+      );
       platform.x = platform.restX + (platform.alignedX - platform.restX) * liftProgress;
       platform.y = platform.restY + (platform.alignedY - platform.restY) * liftProgress;
     }
@@ -202,8 +222,7 @@ function spawnBridgeMarbles() {
 
   bridgePlatforms.forEach((bridge, bridgeIndex) => {
     const radius = 13;
-    marbles.push(
-      {
+    const firstMarble = {
         bridgeIndex,
         x: bridge.x + radius + 14,
         y: bridge.y - radius,
@@ -211,8 +230,11 @@ function spawnBridgeMarbles() {
         vx: 2.2,
         vy: 0,
         angle: 0
-      },
-      {
+      };
+    marbles.push(firstMarble);
+
+    if (selectedLevel !== 1) {
+      marbles.push({
         bridgeIndex,
         x: bridge.x + bridge.w - radius - 14,
         y: bridge.y - radius,
@@ -220,8 +242,8 @@ function spawnBridgeMarbles() {
         vx: -1.8,
         vy: 0,
         angle: 0
-      }
-    );
+      });
+    }
   });
 }
 

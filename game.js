@@ -806,109 +806,121 @@ function drawCounterweights() {
 }
 
 function drawMicrometer() {
-  ctx.save();
-  ctx.shadowColor = micrometer.activated ? "#70ffc1" : "rgba(5, 21, 16, 0.55)";
-  ctx.shadowBlur = micrometer.activated ? 18 : 7;
-
-  ctx.translate(micrometer.x, micrometer.y);
-  ctx.fillStyle = "#263c31";
-  ctx.fillRect(-68, -10, 136, 11);
-  ctx.fillStyle = "#c3a66d";
-  ctx.fillRect(-68, -10, 136, 3);
-  ctx.fillStyle = "#355c48";
-  ctx.fillRect(-59, -7, 118, 7);
-
-  ctx.fillStyle = "#173f31";
-  ctx.fillRect(-62, -78, 124, 65);
-  ctx.strokeStyle = "#a0c6a0";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-62, -78, 124, 65);
-
-  micrometer.nodes.forEach((node, index) => {
-    const centerX = node.offsetX;
-    const centerY = -42;
-    const progress = node.rotation / micrometer.requiredRotation;
-    const faceColor = node.locked ? "#70ffc1" : "#c4a565";
-
-    ctx.fillStyle = "#c3a66d";
-    ctx.fillRect(centerX - 18, -69, 36, 3);
-    ctx.fillRect(centerX - 4, -26, 8, 14);
-    ctx.fillStyle = "#7c9b7b";
-    ctx.fillRect(centerX - 7, -29, 14, 5);
-
-    ctx.fillStyle = "#a98e57";
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = node.locked ? "#287c59" : "#274a3b";
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = index === selectedNodeIndex ? "#efffe1" : "#77937a";
-    ctx.lineWidth = index === selectedNodeIndex ? 2 : 1;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
-    ctx.stroke();
-
+  activeAssemblies.forEach((assembly, assemblyIndex) => {
     ctx.save();
-    ctx.translate(centerX, centerY);
-    ctx.rotate(node.rotation);
-    ctx.strokeStyle = faceColor;
-    ctx.lineWidth = 2;
-    for (let tick = 0; tick < 12; tick += 1) {
-      const angle = tick * Math.PI / 6;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * 8, Math.sin(angle) * 8);
-      ctx.lineTo(Math.cos(angle) * (tick % 3 === 0 ? 12 : 10), Math.sin(angle) * (tick % 3 === 0 ? 12 : 10));
-      ctx.stroke();
-    }
-    ctx.strokeStyle = "#f5e3a4";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -9);
-    ctx.stroke();
-    ctx.fillStyle = "#f5e3a4";
-    ctx.beginPath();
-    ctx.arc(0, 0, 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const assemblyLocked = assembly.nodes.every((node) => node.locked);
+    ctx.shadowColor = assemblyLocked ? "#70ffc1" : "rgba(5, 21, 16, 0.55)";
+    ctx.shadowBlur = assemblyLocked ? 18 : 7;
+    ctx.translate(assembly.x, assembly.y);
 
-    ctx.fillStyle = node.locked ? "#70ffc1" : "#e7dba9";
-    ctx.font = "bold 8px Consolas, monospace";
+    ctx.fillStyle = "#263c31";
+    ctx.fillRect(-61, -10, 122, 11);
+    ctx.fillStyle = "#c3a66d";
+    ctx.fillRect(-61, -10, 122, 3);
+    ctx.fillStyle = "#355c48";
+    ctx.fillRect(-54, -7, 108, 7);
+    ctx.fillStyle = "#173f31";
+    ctx.fillRect(-56, -78, 112, 65);
+    ctx.strokeStyle = "#a0c6a0";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-56, -78, 112, 65);
+
+    assembly.nodes.forEach((node, nodeIndex) => {
+      const centerX = node.offsetX;
+      const centerY = -42;
+      const progress = node.rotation / assembly.requiredRotation;
+
+      ctx.fillStyle = "#c3a66d";
+      ctx.fillRect(centerX - 18, -69, 36, 3);
+      ctx.fillRect(centerX - 4, -26, 8, 14);
+      ctx.fillStyle = "#7c9b7b";
+      ctx.fillRect(centerX - 7, -29, 14, 5);
+
+      ctx.fillStyle = "#a98e57";
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = node.locked ? "#287c59" : "#274a3b";
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = assemblyIndex === selectedAssemblyIndex && nodeIndex === selectedNodeIndex
+        ? "#efffe1"
+        : "#77937a";
+      ctx.lineWidth = assemblyIndex === selectedAssemblyIndex && nodeIndex === selectedNodeIndex ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate(node.rotation);
+      ctx.strokeStyle = node.locked ? "#70ffc1" : "#c4a565";
+      ctx.lineWidth = 2;
+      for (let tick = 0; tick < 12; tick += 1) {
+        const angle = tick * Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * 8, Math.sin(angle) * 8);
+        ctx.lineTo(Math.cos(angle) * (tick % 3 === 0 ? 12 : 10), Math.sin(angle) * (tick % 3 === 0 ? 12 : 10));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#f5e3a4";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -9);
+      ctx.stroke();
+      ctx.fillStyle = "#f5e3a4";
+      ctx.beginPath();
+      ctx.arc(0, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = node.locked ? "#70ffc1" : "#e7dba9";
+      ctx.font = "bold 7px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(node.label, centerX, -73);
+      ctx.fillStyle = "#b9ffe1";
+      ctx.font = "7px Consolas, monospace";
+      ctx.fillText(Math.floor(progress * 100) + "%", centerX, -15);
+    });
+
+    ctx.fillStyle = "#e7dba9";
+    ctx.font = "bold 7px Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText((index + 1) + " " + node.label, centerX, -73);
-    ctx.fillStyle = "#b9ffe1";
-    ctx.font = "7px Consolas, monospace";
-    ctx.fillText(Math.floor(progress * 100) + "%", centerX, -15);
+    ctx.fillText("ASSEMBLY " + assembly.label, 0, -83);
+    ctx.restore();
   });
-  ctx.restore();
 }
 
 function drawMicrometerPrompt() {
   if (!running) return;
-  if (!isPlayerNearMicrometer()) return;
+  const assembly = activeAssemblies[selectedAssemblyIndex];
+  if (!isPlayerNearMicrometer(assembly)) return;
 
   ctx.save();
   ctx.font = "bold 10px Consolas, monospace";
   ctx.textAlign = "center";
   const promptWidth = 226;
-  const promptX = micrometer.x - promptWidth / 2;
-  const promptY = micrometer.y - 137;
+  const promptX = assembly.x - promptWidth / 2;
+  const promptY = assembly.y - 137;
   ctx.fillStyle = "rgba(5, 21, 16, 0.9)";
   ctx.fillRect(promptX, promptY, promptWidth, 67);
-  ctx.strokeStyle = micrometer.activated ? "#70ffc1" : "rgba(112, 255, 193, 0.75)";
+  const assemblyLocked = assembly.nodes.every((node) => node.locked);
+  ctx.strokeStyle = assemblyLocked ? "#70ffc1" : "rgba(112, 255, 193, 0.75)";
   ctx.strokeRect(promptX, promptY, promptWidth, 67);
   ctx.fillStyle = "#b9ffe1";
   ctx.fillText(
-    micrometer.activated ? "TWO-NODE ASSEMBLY CALIBRATED" : "SELECT NODE 1 / 2  •  DIAL TARGET 50%",
-    micrometer.x,
+    assemblyLocked
+      ? "ASSEMBLY " + assembly.label + " CALIBRATED"
+      : "ASSEMBLY " + assembly.label + " • NODE TARGET 50%",
+    assembly.x,
     promptY + 13
   );
 
-  micrometer.nodes.forEach((node, index) => {
+  assembly.nodes.forEach((node, index) => {
     const rowY = promptY + 22 + index * 13;
-    const progress = node.rotation / micrometer.requiredRotation;
+    const progress = node.rotation / assembly.requiredRotation;
     ctx.fillStyle = index === selectedNodeIndex ? "#f5e3a4" : "#91bbaa";
     ctx.textAlign = "left";
     ctx.fillText((index + 1) + " " + node.label, promptX + 8, rowY + 5);
@@ -922,12 +934,12 @@ function drawMicrometerPrompt() {
     ctx.fillStyle = node.locked ? "#70ffc1" : "#4fbf91";
     ctx.fillRect(barX, rowY + 1, barWidth * progress, 4);
     ctx.fillStyle = "#f5e3a4";
-    ctx.fillRect(barX + barWidth * micrometer.alignmentTarget - 1, rowY - 1, 2, 8);
+    ctx.fillRect(barX + barWidth * assembly.alignmentTarget - 1, rowY - 1, 2, 8);
   });
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#b9ffe1";
-  ctx.fillText("1 / 2 SELECT  •  E/Q TURN  •  DRAG DIAL", micrometer.x, promptY + 63);
+  ctx.fillText("TAB ASSEMBLY  •  1/2 NODE  •  E/Q OR DRAG", assembly.x, promptY + 63);
   ctx.restore();
 }
 

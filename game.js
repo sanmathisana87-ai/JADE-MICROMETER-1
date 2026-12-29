@@ -469,7 +469,7 @@ function update() {
     statusText.textContent = "SIGNAL LOST";
   }
 
-  if (rectsOverlap(player, gate)) {
+  if (running && rectsOverlap(player, gate)) {
     const cleanRun = selectedLevel !== 1 || counterweights.every((weight) => !weight.triggered);
     if (micrometer.activated && allCrystalsCollected() && cleanRun) {
       won = true;
@@ -1191,6 +1191,11 @@ levelCards.forEach((card) => {
     levelCards.forEach((item) => item.classList.remove("active"));
     card.classList.add("active");
     selectedLevel = Number(card.dataset.level);
+    activeCrystals = selectedLevel === 1
+      ? [crystals[0], crystals[2], crystals[4]]
+      : crystals;
+    crystalCount.textContent = "0 / " + activeCrystals.length;
+    weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "N/A";
     statusText.textContent = "LEVEL " + card.dataset.level + " READY";
   });
 });

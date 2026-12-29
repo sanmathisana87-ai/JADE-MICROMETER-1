@@ -24,10 +24,46 @@
       <canvas id="gameCanvas" width="960" height="540" aria-label="2D platform game"></canvas>
       <div class="scanlines" aria-hidden="true"></div>
       <div id="startPanel" class="start-panel">
-        <p class="panel-code">MISSION G1508</p>
-        <h2>THE JADE RELAY</h2>
-        <p>Collect all signal crystals and reach the relay gate.</p>
-        <button id="startButton" type="button">START RUN</button>
+        <div class="title-emblem" aria-hidden="true">
+          <span>G1508</span>
+          <i></i>
+          <span>JADE</span>
+        </div>
+        <p class="panel-code">MISSION ARCHIVE // 1508</p>
+        <h2>JADE MICROMETER</h2>
+        <p class="start-copy">Restore the ancient relay and unlock the imperial terraces.</p>
+
+        <div class="level-select" aria-label="Select difficulty">
+          <button class="level-card active" type="button" data-level="1">
+            <span>01</span>
+            <strong>Scholar</strong>
+          </button>
+          <button class="level-card" type="button" data-level="2">
+            <span>02</span>
+            <strong>Guardian</strong>
+          </button>
+          <button class="level-card" type="button" data-level="3">
+            <span>03</span>
+            <strong>Imperial</strong>
+          </button>
+        </div>
+
+        <div class="menu-actions">
+          <button id="startButton" class="primary-button" type="button">
+            <span>PLAY</span>
+            <b>→</b>
+          </button>
+          <button id="instructionsButton" class="secondary-button" type="button">HOW TO PLAY</button>
+        </div>
+
+        <div id="instructionsPanel" class="instructions-panel" hidden>
+          <button id="closeInstructions" class="close-instructions" type="button" aria-label="Close instructions">×</button>
+          <p class="panel-code">FIELD GUIDE</p>
+          <h3>How to play</h3>
+          <p>Move with <b>A / D</b> or the arrow keys. Jump with <b>W</b>, <b>↑</b>, or <b>Space</b>.</p>
+          <p>Collect all five jade crystals, avoid the guardian, and enter the relay gate.</p>
+          <p>Press <b>R</b> at any time to restart the selected level.</p>
+        </div>
       </div>
     </section>
 

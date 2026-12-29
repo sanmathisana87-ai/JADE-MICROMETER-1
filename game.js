@@ -4,6 +4,10 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startPanel = document.getElementById("startPanel");
 const startButton = document.getElementById("startButton");
+const instructionsButton = document.getElementById("instructionsButton");
+const instructionsPanel = document.getElementById("instructionsPanel");
+const closeInstructions = document.getElementById("closeInstructions");
+const levelCards = document.querySelectorAll(".level-card");
 const crystalCount = document.getElementById("crystalCount");
 const statusText = document.getElementById("statusText");
 
@@ -59,6 +63,7 @@ let running = false;
 let won = false;
 let lost = false;
 let frame = 0;
+let selectedLevel = 1;
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w &&
@@ -77,7 +82,7 @@ function resetGame() {
     facing: 1
   });
   enemy.x = 700;
-  enemy.vx = 1.35;
+  enemy.vx = selectedLevel === 1 ? 1.1 : selectedLevel === 2 ? 1.55 : 2.05;
   crystals.forEach((crystal) => {
     crystal.collected = false;
   });
@@ -518,5 +523,23 @@ window.addEventListener("keyup", (event) => {
 });
 
 startButton.addEventListener("click", resetGame);
+
+instructionsButton.addEventListener("click", () => {
+  instructionsPanel.hidden = false;
+});
+
+closeInstructions.addEventListener("click", () => {
+  instructionsPanel.hidden = true;
+});
+
+levelCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    levelCards.forEach((item) => item.classList.remove("active"));
+    card.classList.add("active");
+    selectedLevel = Number(card.dataset.level);
+    statusText.textContent = "LEVEL " + card.dataset.level + " READY";
+  });
+});
+
 draw();
 loop();

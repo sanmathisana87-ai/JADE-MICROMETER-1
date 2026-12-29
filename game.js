@@ -307,12 +307,13 @@ function spawnBridgeMarbles() {
 
   bridgePlatforms.forEach((bridge, bridgeIndex) => {
     const radius = 13;
+    const speed = selectedLevel === 1 ? 2.2 : selectedLevel === 2 ? 2.8 : 3.2;
     const firstMarble = {
         bridgeIndex,
         x: bridge.x + radius + 14,
         y: bridge.y - radius,
         radius,
-        vx: 2.2,
+        vx: speed,
         vy: 0,
         angle: 0
       };
@@ -324,7 +325,7 @@ function spawnBridgeMarbles() {
         x: bridge.x + bridge.w - radius - 14,
         y: bridge.y - radius,
         radius,
-        vx: -1.8,
+        vx: -speed * 0.82,
         vy: 0,
         angle: 0
       });
@@ -824,6 +825,9 @@ function drawMicrometer() {
     ctx.strokeStyle = "#a0c6a0";
     ctx.lineWidth = 2;
     ctx.strokeRect(-56, -78, 112, 65);
+    ctx.strokeStyle = "rgba(214, 180, 110, 0.6)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-51, -73, 102, 55);
 
     assembly.nodes.forEach((node, nodeIndex) => {
       const centerX = node.offsetX;
@@ -888,7 +892,7 @@ function drawMicrometer() {
     ctx.fillStyle = "#e7dba9";
     ctx.font = "bold 7px Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("ASSEMBLY " + assembly.label, 0, -83);
+    ctx.fillText("JADE TABLET / " + assembly.label, 0, -83);
     ctx.restore();
   });
 }
@@ -939,7 +943,13 @@ function drawMicrometerPrompt() {
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#b9ffe1";
-  ctx.fillText("TAB ASSEMBLY  •  1/2 NODE  •  E/Q OR DRAG", assembly.x, promptY + 63);
+  ctx.fillText(
+    activeAssemblies.length > 1
+      ? "TAB ASSEMBLY  •  1/2 NODE  •  E/Q OR DRAG"
+      : "1/2 NODE  •  E/Q TURN  •  DRAG DIAL",
+    assembly.x,
+    promptY + 63
+  );
   ctx.restore();
 }
 
@@ -1156,17 +1166,16 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "Digit1" || event.code === "Digit2") {
     selectedNodeIndex = Number(event.code.slice(-1)) - 1;
     if (running) {
-        const assembly = activeAssemblies[selectedAssemblyIndex];
-        statusText.textContent = "SELECTED " + assembly.label + " / " +
-          assembly.nodes[selectedNodeIndex].label + " NODE";
-      }
-    }
-    if (event.code === "Tab" && running && !dialDragging) {
-      event.preventDefault();
-      selectedAssemblyIndex = (selectedAssemblyIndex + 1) % activeAssemblies.length;
       const assembly = activeAssemblies[selectedAssemblyIndex];
-      statusText.textContent = "SELECTED ASSEMBLY " + assembly.label;
+      statusText.textContent = "SELECTED " + assembly.label + " / " +
+        assembly.nodes[selectedNodeIndex].label + " NODE";
     }
+  }
+  if (event.code === "Tab" && running && !dialDragging && activeAssemblies.length > 1) {
+    event.preventDefault();
+    selectedAssemblyIndex = (selectedAssemblyIndex + 1) % activeAssemblies.length;
+    const assembly = activeAssemblies[selectedAssemblyIndex];
+    statusText.textContent = "SELECTED ASSEMBLY " + assembly.label;
   }
 });
 

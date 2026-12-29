@@ -399,8 +399,16 @@ kbd {
 
   .game-footer {
     gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
     padding-inline: 10px;
     font-size: 9px;
+  }
+
+  .control-guide,
+  .objective-group {
+    flex: 1 0 100%;
+    justify-content: center;
   }
 
   .objective-group {

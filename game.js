@@ -30,7 +30,11 @@ const player = {
 };
 
 const platforms = [
-  { x: 0, y: 488, w: 960, h: 52 },
+  { x: 0, y: 488, w: 286, h: 52 },
+  { x: 286, y: 488, w: 84, h: 12, kind: "bridge" },
+  { x: 370, y: 488, w: 260, h: 52 },
+  { x: 630, y: 488, w: 90, h: 12, kind: "bridge" },
+  { x: 720, y: 488, w: 240, h: 52 },
   { x: 0, y: 370, w: 190, h: 22 },
   { x: 250, y: 420, w: 150, h: 22 },
   { x: 455, y: 340, w: 170, h: 22 },
@@ -342,35 +346,41 @@ function drawMoonGate() {
 }
 
 function drawGardenTerraces() {
-  ctx.fillStyle = "#5f715e";
-  ctx.fillRect(0, 445, 960, 43);
-  ctx.fillStyle = "#87927b";
-  ctx.fillRect(0, 438, 960, 8);
+  const water = ctx.createLinearGradient(0, 480, 0, HEIGHT);
+  water.addColorStop(0, "#286853");
+  water.addColorStop(1, "#102b25");
+  ctx.fillStyle = water;
+  ctx.fillRect(0, 480, WIDTH, HEIGHT - 480);
 
-  ctx.fillStyle = "#2d4b40";
-  ctx.fillRect(0, 465, 960, 23);
-  ctx.fillStyle = "rgba(185, 255, 225, 0.12)";
-  for (let x = 10; x < 960; x += 54) {
-    ctx.fillRect(x, 468, 32, 2);
+  ctx.strokeStyle = "rgba(185, 255, 225, 0.25)";
+  ctx.lineWidth = 2;
+  for (const [left, right] of [[286, 370], [630, 720]]) {
+    for (let y = 500; y < HEIGHT; y += 15) {
+      const ripple = Math.sin(frame * 0.035 + y * 0.07) * 5;
+      ctx.beginPath();
+      ctx.moveTo(left + 10 + ripple, y);
+      ctx.quadraticCurveTo((left + right) / 2 + ripple, y - 4, right - 10 + ripple, y);
+      ctx.stroke();
+    }
   }
 
-  ctx.fillStyle = "rgba(112, 255, 193, 0.12)";
-  ctx.fillRect(0, 488, 960, 52);
-  ctx.fillStyle = "rgba(5, 21, 16, 0.5)";
-  ctx.fillRect(370, 488, 220, 52);
-  ctx.fillStyle = "rgba(185, 255, 225, 0.16)";
-  ctx.fillRect(420, 495, 120, 3);
-  ctx.fillRect(420, 518, 120, 3);
+  ctx.fillStyle = "rgba(5, 21, 16, 0.28)";
+  ctx.fillRect(285, 489, 86, 7);
+  ctx.fillRect(629, 489, 92, 7);
 }
 
 function drawGardenPlants() {
   const plants = [
-    [215, 438, 1],
-    [242, 438, 0.8],
-    [520, 438, 1.15],
-    [548, 438, 0.75],
-    [900, 438, 1],
-    [930, 438, 0.82]
+    [215, 488, 1],
+    [242, 488, 0.8],
+    [520, 488, 1.15],
+    [548, 488, 0.75],
+    [900, 488, 1],
+    [930, 488, 0.82],
+    [280, 420, 0.62],
+    [500, 340, 0.58],
+    [845, 290, 0.6],
+    [405, 205, 0.55]
   ];
 
   for (const [x, y, scale] of plants) {
@@ -403,13 +413,31 @@ function drawGardenPlants() {
 
 function drawPlatforms() {
   for (const platform of platforms) {
-    ctx.fillStyle = "#17372d";
-    ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
-    ctx.fillStyle = "#70ffc1";
-    ctx.fillRect(platform.x, platform.y, platform.w, 3);
-    ctx.fillStyle = "rgba(112, 255, 193, 0.12)";
-    for (let x = platform.x + 8; x < platform.x + platform.w; x += 24) {
-      ctx.fillRect(x, platform.y + 7, 10, 2);
+    if (platform.kind === "bridge") {
+      ctx.fillStyle = "#4a6655";
+      ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
+      ctx.fillStyle = "#a0a486";
+      ctx.fillRect(platform.x, platform.y, platform.w, 4);
+      ctx.fillStyle = "#263f36";
+      for (let x = platform.x + 6; x < platform.x + platform.w; x += 14) {
+        ctx.fillRect(x, platform.y + 4, 3, platform.h - 4);
+      }
+      ctx.fillStyle = "#c3b78b";
+      ctx.fillRect(platform.x, platform.y, 4, platform.h);
+      ctx.fillRect(platform.x + platform.w - 4, platform.y, 4, platform.h);
+    } else {
+      ctx.fillStyle = "#40594a";
+      ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
+      ctx.fillStyle = "#a2a58b";
+      ctx.fillRect(platform.x, platform.y, platform.w, 4);
+      ctx.fillStyle = "#68745f";
+      ctx.fillRect(platform.x, platform.y + 4, platform.w, 3);
+      ctx.fillStyle = "rgba(17, 39, 30, 0.46)";
+      ctx.fillRect(platform.x, platform.y + 7, platform.w, Math.max(0, platform.h - 7));
+      ctx.fillStyle = "rgba(203, 197, 151, 0.5)";
+      for (let x = platform.x + 36; x < platform.x + platform.w; x += 54) {
+        ctx.fillRect(x, platform.y + 1, 2, Math.min(6, platform.h - 1));
+      }
     }
   }
 }

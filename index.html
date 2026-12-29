@@ -55,6 +55,20 @@
       <canvas id="gameCanvas" width="960" height="540" aria-label="2D platform game"></canvas>
       <div class="scanlines" aria-hidden="true"></div>
       <div id="tutorialTip" class="tutorial-tip" aria-live="polite" hidden></div>
+      <div id="endPanel" class="end-panel" role="dialog" aria-modal="true"
+           aria-labelledby="endTitle" aria-describedby="endMessage" hidden>
+        <div class="end-card">
+          <p id="endEyebrow" class="panel-code">MISSION REPORT</p>
+          <h2 id="endTitle">GAME OVER</h2>
+          <p id="endMessage"></p>
+          <strong id="endScore" class="end-score"></strong>
+          <p id="endBonus" class="end-bonus" hidden></p>
+          <div class="end-actions">
+            <button id="restartLevelButton" class="secondary-button" type="button">RESTART LEVEL</button>
+            <button id="nextLevelButton" class="primary-button" type="button" hidden>NEXT LEVEL</button>
+          </div>
+        </div>
+      </div>
       <div id="startPanel" class="start-panel">
         <div class="title-emblem" aria-hidden="true">
           <span>G1508</span>

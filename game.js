@@ -3,6 +3,14 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startPanel = document.getElementById("startPanel");
+const endPanel = document.getElementById("endPanel");
+const endEyebrow = document.getElementById("endEyebrow");
+const endTitle = document.getElementById("endTitle");
+const endMessage = document.getElementById("endMessage");
+const endScore = document.getElementById("endScore");
+const endBonus = document.getElementById("endBonus");
+const restartLevelButton = document.getElementById("restartLevelButton");
+const nextLevelButton = document.getElementById("nextLevelButton");
 const startButton = document.getElementById("startButton");
 const instructionsButton = document.getElementById("instructionsButton");
 const instructionsPanel = document.getElementById("instructionsPanel");
@@ -317,6 +325,7 @@ function resetGame() {
   windState.direction = 1;
   windState.progress = 0;
   running = true;
+  endPanel.hidden = true;
   startPanel.classList.add("hidden");
   statusText.textContent = "RUN ACTIVE";
   crystalCount.textContent = "0 / " + activeCrystals.length;
@@ -408,6 +417,44 @@ function updateHud() {
         : won
           ? "Relay reached — stage clear"
           : "Reach the relay; avoid active hazards";
+}
+
+function showEndScreen() {
+  const levelName = ["", "Garden Primer", "Dual Assembly", "Imperial"][selectedLevel] || "Imperial";
+  endPanel.dataset.result = won ? "victory" : "game-over";
+  endScore.textContent = "FINAL SCORE  " + String(score).padStart(6, "0");
+
+  if (won) {
+    const finalLevel = selectedLevel === 3;
+    endEyebrow.textContent = finalLevel ? "CAMPAIGN COMPLETE" : "LEVEL CLEARED";
+    endTitle.textContent = finalLevel ? "VICTORY" : "LEVEL " + selectedLevel + " CLEAR";
+    endMessage.textContent = finalLevel
+          ? "All three imperial garden stages are complete."
+          : levelName + " complete. Continue to the next terrace.";
+    endBonus.textContent = "COMPLETION BONUS  +" + completionBonus;
+    endBonus.hidden = false;
+    nextLevelButton.hidden = finalLevel;
+    if (!finalLevel) {
+          nextLevelButton.textContent = "LEVEL " + String(selectedLevel + 1).padStart(2, "0") + "  →";
+    }
+    restartLevelButton.textContent = finalLevel ? "RESTART CAMPAIGN" : "RESTART LEVEL";
+  } else {
+    endEyebrow.textContent = "MISSION FAILED";
+    endTitle.textContent = "GAME OVER";
+    endMessage.textContent = {
+          "TIME EXPIRED": "The countdown reached zero.",
+          "MARBLE IMPACT": "A rolling marble disrupted the calibration.",
+          "COUNTERWEIGHT CRACKED": "A cracked counterweight was activated.",
+          "NODE SHOCKWAVE": "An unstable counterweight struck the micrometer node.",
+          "SIGNAL LOST": "You fell or collided with a guardian."
+    }[lossReason] || lossReason;
+    endBonus.hidden = true;
+    nextLevelButton.hidden = true;
+    restartLevelButton.textContent = "RETRY LEVEL";
+  }
+
+  endPanel.hidden = false;
+  (won && selectedLevel < 3 ? nextLevelButton : restartLevelButton).focus();
 }
 
 function isShieldingFromWind(targetX, targetY) {

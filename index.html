@@ -20,6 +20,37 @@
       </div>
     </header>
 
+    <section class="game-hud" aria-label="Game status">
+      <div class="hud-stat">
+        <span>LEVEL</span>
+        <strong id="hudLevel">01 · Garden Primer</strong>
+      </div>
+      <div class="hud-stat">
+        <span>SCORE</span>
+        <strong id="hudScore">000000</strong>
+      </div>
+      <div class="hud-stat">
+        <span>TIME</span>
+        <strong id="hudTimer">00:00</strong>
+      </div>
+      <div class="hud-stat">
+        <span>TOKENS</span>
+        <strong id="hudTokens">0 / 3</strong>
+      </div>
+      <div class="hud-stat calibration-stat">
+        <span>MICROMETER CALIBRATION</span>
+        <strong id="hudCalibration">0 / 2 NODES</strong>
+      </div>
+      <div class="hud-objective">
+        <div class="objective-copy">
+          <span>OBJECTIVE</span>
+          <strong id="hudObjective">Align the jade micrometer nodes</strong>
+          <b id="hudProgressText">0%</b>
+        </div>
+        <progress id="hudProgress" value="0" max="100">0%</progress>
+      </div>
+    </section>
+
     <section class="canvas-frame">
       <canvas id="gameCanvas" width="960" height="540" aria-label="2D platform game"></canvas>
       <div class="scanlines" aria-hidden="true"></div>

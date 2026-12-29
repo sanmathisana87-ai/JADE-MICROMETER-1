@@ -13,6 +13,14 @@ const crystalCount = document.getElementById("crystalCount");
 const tokenCount = document.getElementById("tokenCount");
 const weightStatus = document.getElementById("weightStatus");
 const statusText = document.getElementById("statusText");
+const hudLevel = document.getElementById("hudLevel");
+const hudScore = document.getElementById("hudScore");
+const hudTimer = document.getElementById("hudTimer");
+const hudTokens = document.getElementById("hudTokens");
+const hudCalibration = document.getElementById("hudCalibration");
+const hudObjective = document.getElementById("hudObjective");
+const hudProgress = document.getElementById("hudProgress");
+const hudProgressText = document.getElementById("hudProgressText");
 
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
@@ -142,6 +150,8 @@ let won = false;
 let lost = false;
 let lossReason = "SIGNAL LOST";
 let frame = 0;
+let runFrames = 0;
+let score = 0;
 let selectedLevel = 1;
 const windState = {
   active: false,
@@ -289,6 +299,8 @@ function resetGame() {
   lost = false;
   lossReason = "SIGNAL LOST";
   frame = 0;
+  runFrames = 0;
+  score = 0;
   windState.active = false;
   windState.warning = false;
   windState.direction = 1;
@@ -301,6 +313,7 @@ function resetGame() {
   weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "4 ARMED";
   updateLevel2Counterweights();
   updateTutorialTip();
+  updateHud();
 }
 
 function burst(x, y, color, amount = 12) {
@@ -337,6 +350,47 @@ function allCrystalsCollected() {
 
 function allTokensCollected() {
   return activeTokens.every((token) => token.collected);
+}
+
+function updateHud() {
+  const assembliesForLevel = selectedLevel === 1
+    ? [micrometer]
+    : [micrometer, secondMicrometer];
+  const nodes = assembliesForLevel.flatMap((assembly) => assembly.nodes);
+  const calibratedCount = nodes.filter((node) => node.locked).length;
+  const collectedCrystals = activeCrystals.filter((crystal) => crystal.collected).length;
+  const collectedTokens = activeTokens.filter((token) => token.collected).length;
+  const totalGoals = nodes.length + activeCrystals.length + activeTokens.length + 1;
+  const completedGoals = calibratedCount + collectedCrystals + collectedTokens + (won ? 1 : 0);
+  const percent = Math.floor(completedGoals / totalGoals * 100);
+  const elapsedSeconds = Math.floor(runFrames / 60);
+  const minutes = Math.floor(elapsedSeconds / 60);
+  const seconds = elapsedSeconds % 60;
+  const levelNames = ["Garden Primer", "Dual Assembly", "Imperial"];
+
+  hudLevel.textContent = String(selectedLevel).padStart(2, "0") + " · " +
+    (levelNames[selectedLevel - 1] || "Imperial");
+  hudScore.textContent = String(score).padStart(6, "0");
+  hudTimer.textContent = String(minutes).padStart(2, "0") + ":" +
+    String(seconds).padStart(2, "0");
+  hudTokens.textContent = collectedTokens + " / " + activeTokens.length;
+  hudCalibration.textContent = assembliesForLevel.map((assembly) => {
+    const locked = assembly.nodes.filter((node) => node.locked).length;
+    return assembly.label + " " + locked + "/" + assembly.nodes.length;
+  }).join(" · ");
+  hudProgress.max = totalGoals;
+  hudProgress.value = completedGoals;
+  hudProgressText.textContent = percent + "%";
+
+  hudObjective.textContent = !allAssembliesCalibrated()
+    ? "Calibrate every micrometer node"
+    : !allCrystalsCollected()
+      ? "Collect every jade crystal"
+      : !allTokensCollected()
+        ? "Secure every wind token"
+        : won
+          ? "Relay reached — stage clear"
+          : "Reach the relay; avoid active hazards";
 }
 
 function isShieldingFromWind(targetX, targetY) {
@@ -502,6 +556,7 @@ function applyMicrometerRotation(
   if (Math.abs(progress - assembly.alignmentTarget) <= assembly.alignmentTolerance) {
     node.rotation = assembly.requiredRotation * assembly.alignmentTarget;
     node.locked = true;
+    score += 250;
     updateMechanismPlatforms();
     const allCalibrated = allAssembliesCalibrated();
     statusText.textContent = assembly.label + " / " + node.label + " BRIDGE CALIBRATED";
@@ -638,6 +693,7 @@ function update() {
   if (!running) return;
 
   frame += 1;
+  runFrames += 1;
   const previousPlayerX = player.x;
   const previousPlayerY = player.y;
   updateWind();
@@ -727,6 +783,7 @@ function update() {
       const bob = Math.sin(frame * 0.06 + crystal.phase) * 5;
       if (circleHitsRect({ x: crystal.x, y: crystal.y + bob, radius: 12 }, player)) {
         crystal.collected = true;
+        score += 100;
         burst(crystal.x, crystal.y + bob, "#70ffc1", 16);
         const collected = activeCrystals.filter((item) => item.collected).length;
         crystalCount.textContent = collected + " / " + activeCrystals.length;
@@ -741,6 +798,7 @@ function update() {
     if (circleHitsRect({ x: token.x, y: token.y + bob, radius: 10 }, player)) {
       token.collected = true;
       token.vx = 0;
+      score += 150;
       burst(token.x, token.y + bob, "#f3d990", 12);
       const collectedTokens = activeTokens.filter((item) => item.collected).length;
       tokenCount.textContent = collectedTokens + " / " + activeTokens.length;
@@ -846,6 +904,7 @@ function update() {
     if (allAssembliesCalibrated() && allCrystalsCollected() && allTokensCollected() && cleanRun) {
       won = true;
       running = false;
+      score += 500;
       burst(gate.x + gate.w / 2, gate.y + gate.h / 2, "#70ffc1", 40);
       statusText.textContent = "MISSION COMPLETE";
     } else {
@@ -868,6 +927,7 @@ function update() {
     if (particle.life <= 0) particles.splice(i, 1);
   }
   updateTutorialTip();
+  if (frame % 6 === 0 || !running) updateHud();
 }
 
 function drawBackground() {
@@ -1830,10 +1890,20 @@ levelCards.forEach((card) => {
       token.vx = 0;
       token.collected = false;
     });
+    [micrometer, secondMicrometer].forEach((assembly) => {
+      assembly.nodes.forEach((node) => {
+        node.rotation = 0;
+        node.locked = false;
+      });
+    });
+    score = 0;
+    runFrames = 0;
+    won = false;
     crystalCount.textContent = "0 / " + activeCrystals.length;
     tokenCount.textContent = "0 / " + activeTokens.length;
     weightStatus.textContent = selectedLevel === 1 ? "0 / 2 SAFE" : "4 ARMED";
     statusText.textContent = "LEVEL " + card.dataset.level + " READY";
+    updateHud();
   });
 });
 

@@ -86,6 +86,98 @@ h1 {
   animation: pulse 1.8s ease-in-out infinite;
 }
 
+.game-hud {
+  display: grid;
+  grid-template-columns: 1.1fr 0.8fr 0.8fr 0.8fr 1.6fr 2.2fr;
+  gap: 1px;
+  padding: 1px;
+  border-inline: 1px solid var(--line);
+  background: var(--line);
+}
+
+.hud-stat,
+.hud-objective {
+  min-width: 0;
+  padding: 9px 12px;
+  background: #091a15;
+}
+
+.hud-stat span,
+.objective-copy > span {
+  display: block;
+  margin-bottom: 4px;
+  color: #779c88;
+  font: 9px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.hud-stat strong {
+  display: block;
+  overflow: hidden;
+  color: #d4f5e4;
+  font: 700 12px Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#hudScore,
+#hudTimer,
+#hudTokens {
+  color: var(--jade);
+}
+
+.hud-objective {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.objective-copy {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.objective-copy > span {
+  margin: 0;
+}
+
+.objective-copy strong {
+  overflow: hidden;
+  color: #d4f5e4;
+  font: 11px Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objective-copy b {
+  color: var(--jade);
+  font: 700 10px Consolas, monospace;
+}
+
+#hudProgress {
+  width: 100%;
+  height: 5px;
+  border: 0;
+  appearance: none;
+  background: #1b352a;
+}
+
+#hudProgress::-webkit-progress-bar {
+  background: #1b352a;
+}
+
+#hudProgress::-webkit-progress-value {
+  background: var(--jade);
+  box-shadow: 0 0 8px rgba(112, 255, 193, 0.45);
+}
+
+#hudProgress::-moz-progress-bar {
+  background: var(--jade);
+}
+
 .canvas-frame {
   position: relative;
   overflow: hidden;
@@ -372,6 +464,46 @@ kbd {
 
   .game-header {
     min-height: 70px;
+  }
+
+  .game-hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-inline: 0;
+  }
+
+  .hud-stat,
+  .hud-objective {
+    padding: 7px 8px;
+  }
+
+  .calibration-stat {
+    grid-column: span 2;
+  }
+
+  .hud-objective {
+    grid-column: span 2;
+  }
+
+  .hud-stat span,
+  .objective-copy > span {
+    font-size: 8px;
+  }
+
+  .hud-stat strong {
+    font-size: 10px;
+  }
+
+  .objective-copy {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+
+  .objective-copy > span {
+    display: none;
+  }
+
+  .objective-copy strong {
+    font-size: 9px;
   }
 
   .status {
